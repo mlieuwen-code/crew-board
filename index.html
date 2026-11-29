@@ -209,8 +209,10 @@ html[data-theme=glass] .site,html[data-theme=glass] .wcard,html[data-theme=glass
 html[data-theme=glass] .site,html[data-theme=glass] .wcard,html[data-theme=glass] .dcard,html[data-theme=glass] .wx,html[data-theme=glass] .empty,html[data-theme=glass] .offform,html[data-theme=glass] .offrow,html[data-theme=glass] .rrow,html[data-theme=glass] .th,html[data-theme=glass] .ftile,html[data-theme=glass] .wday,html[data-theme=glass] .punch,html[data-theme=glass] .box2{position:relative;isolation:isolate}
 html[data-theme=glass] .site::after,html[data-theme=glass] .wcard::after,html[data-theme=glass] .dcard::after,html[data-theme=glass] .wx::after,html[data-theme=glass] .empty::after,html[data-theme=glass] .offform::after,html[data-theme=glass] .offrow::after,html[data-theme=glass] .rrow::after,html[data-theme=glass] .th::after,html[data-theme=glass] .ftile::after,html[data-theme=glass] .wday::after,html[data-theme=glass] .punch::after,html[data-theme=glass] .box2::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
   background:linear-gradient(135deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.06) 28%,transparent 45%,transparent 70%,rgba(255,255,255,.10) 100%)}
-html[data-theme=glass] .top{background:var(--hdr);border-width:0 0 1px}
-html[data-theme=glass] .tabs{position:relative;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:5px;
+html[data-theme=glass] .top{background:rgba(8,22,36,.93);-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);border-width:1px;border-radius:26px;margin:max(8px,env(safe-area-inset-top)) 0 8px;padding:12px 16px}
+html[data-theme=glass] .stick{background:transparent;box-shadow:none;border:0}
+@media(max-width:560px){html[data-theme=glass] .top{border-radius:22px;padding:10px 12px}html[data-theme=glass] .top .eyebrow{letter-spacing:.02em;font-size:10.5px}}
+html[data-theme=glass] .tabs{position:relative;background:rgba(8,22,36,.88);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:5px;
   -webkit-backdrop-filter:blur(12px) saturate(190%);backdrop-filter:blur(12px) saturate(190%);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.5),inset -1px -1px 0 rgba(255,255,255,.15),0 12px 30px rgba(0,0,0,.35)}
 html[data-theme=glass] .tabs .tab{border-radius:999px;background:transparent;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-theme=glass] .tabs .tab.on{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.35);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.6),inset -1px -1px 0 rgba(255,255,255,.2),0 4px 14px rgba(0,0,0,.25)}
@@ -488,7 +490,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.11.29-1";
+var APP_VERSION="2026.11.29-2";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
