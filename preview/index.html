@@ -297,6 +297,9 @@ html[data-theme=xmas] .foot .legend,html[data-theme=glass] .foot .legend{margin-
 #xpole .xt b{font-size:25px;font-weight:800}#xpole .xt small{font-size:8.5px;font-weight:700;letter-spacing:.06em;margin-top:2px;color:#6B2A22}#xpole .xt i{font-style:normal;font-size:14px;font-weight:800;text-align:center;line-height:1.05}
 html[data-theme=xmas] #xpole.on{display:block}
 
+html[data-theme=xmas] body::before,html[data-theme=xmas] body::after{content:none!important;animation:none!important}
+#xsnow{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none}
+html[data-theme=xmas] #xsnow{display:block}
 html[data-theme=xmas] .top{position:relative}
 html[data-theme=xmas] .top::before,html[data-theme=xmas] .top::after{content:"";position:absolute;left:0;right:0;bottom:-30px;height:34px;background-repeat:repeat-x;background-size:120px 34px;pointer-events:none;z-index:3}
 html[data-theme=xmas] .top::before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 34%27%3E%3Cdefs%3E%3CradialGradient id=%27g0%27%3E%3Cstop offset=%270%27 stop-color=%27%23FF2A2A%27 stop-opacity=%27.75%27/%3E%3Cstop offset=%271%27 stop-color=%27%23FF2A2A%27 stop-opacity=%270%27/%3E%3C/radialGradient%3E%3CradialGradient id=%27g1%27%3E%3Cstop offset=%270%27 stop-color=%27%23FFC81E%27 stop-opacity=%27.75%27/%3E%3Cstop offset=%271%27 stop-color=%27%23FFC81E%27 stop-opacity=%270%27/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2715%27 cy=%2719%27 r=%2711%27 fill=%27url%28%23g0%29%27/%3E%3Crect x=%2712.5%27 y=%278%27 width=%275%27 height=%275%27 rx=%271%27 fill=%27%231E3326%27/%3E%3Cellipse cx=%2715%27 cy=%2719%27 rx=%274.2%27 ry=%276.8%27 fill=%27%23FF2A2A%27/%3E%3Cellipse cx=%2713.7%27 cy=%2716.5%27 rx=%271.2%27 ry=%272.2%27 fill=%27%23fff%27 fill-opacity=%27.6%27/%3E%3Ccircle cx=%2775%27 cy=%2719%27 r=%2711%27 fill=%27url%28%23g1%29%27/%3E%3Crect x=%2772.5%27 y=%278%27 width=%275%27 height=%275%27 rx=%271%27 fill=%27%231E3326%27/%3E%3Cellipse cx=%2775%27 cy=%2719%27 rx=%274.2%27 ry=%276.8%27 fill=%27%23FFC81E%27/%3E%3Cellipse cx=%2773.7%27 cy=%2716.5%27 rx=%271.2%27 ry=%272.2%27 fill=%27%23fff%27 fill-opacity=%27.6%27/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 34%27%3E%3Cpath d=%27M0 3Q15 12 30 3T60 3T90 3T120 3%27 fill=%27none%27 stroke=%27%231E3326%27 stroke-width=%272%27/%3E%3C/svg%3E");animation:xlA 1.6s steps(1) infinite}
@@ -524,7 +527,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.11.29-7";
+var APP_VERSION="2026.11.30-1";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -583,6 +586,29 @@ function tab(v,n){return '<button class="tab'+(view===v?' on':'')+'" data-a="go"
   var el=document.createElement("div");el.id="xpole";el.className="on";el.setAttribute("aria-hidden","true");
   el.innerHTML='<img src="/crew-board/xmas-post.webp?v=1" alt=""><div class="xt">'+txt+'</div>';
   document.body.appendChild(el);})();
+/* Christmas theme: real falling snow — every flake its own size, speed and sway; no loop, nothing resets */
+var xsnow=(function(){
+  var cv=null,cx,W,H,dpr,flakes=[],raf=0,last=0,on=false;
+  var still=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function make(top){var r=Math.random(),z=r<.55?0:r<.85?1:2;  /* far, mid, near */
+    return {x:Math.random()*W,y:top?-10-Math.random()*H*.2:Math.random()*H,
+      s:[1.1,1.9,2.9][z]+Math.random()*.8,v:[16,28,44][z]+Math.random()*12,
+      a:[.45,.7,.9][z],w:Math.random()*6.28,ws:.4+Math.random()*.8,wa:[6,12,20][z]+Math.random()*10};}
+  function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+    var n=Math.round(Math.min(200,W*H/3000));while(flakes.length<n)flakes.push(make(false));flakes.length=n;}
+  function pileTop(){var p=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--pile"))||60;return H-p*.55;}
+  function frame(t){raf=0;if(!on)return;var dt=Math.min(.05,(t-(last||t))/1000);last=t;var floor=pileTop();
+    cx.clearRect(0,0,W,H);cx.fillStyle="#fff";
+    for(var i=0;i<flakes.length;i++){var f=flakes[i];f.y+=f.v*dt;f.w+=f.ws*dt;var x=f.x+Math.sin(f.w)*f.wa;
+      if(f.y>floor+Math.random()*20){flakes[i]=make(true);continue;}
+      cx.globalAlpha=f.a;cx.beginPath();cx.arc(x,f.y,f.s,0,6.283);cx.fill();}
+    if(!still)raf=requestAnimationFrame(frame);}
+  function start(){if(on)return;on=true;if(!cv){cv=document.createElement("canvas");cv.id="xsnow";cv.setAttribute("aria-hidden","true");document.body.insertBefore(cv,document.body.firstChild);cx=cv.getContext("2d");addEventListener("resize",function(){if(on)size();});}
+    cx.fillStyle="#fff";size();last=0;raf=requestAnimationFrame(frame);}
+  function stop(){on=false;if(raf)cancelAnimationFrame(raf);raf=0;if(cx)cx.clearRect(0,0,W,H);}
+  document.addEventListener("visibilitychange",function(){if(document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;}else if(on&&!raf){last=0;raf=requestAnimationFrame(frame);}});
+  return {start:start,stop:stop};
+})();
 /* ---------- themes: each phone picks its own (saved on the device) ---------- */
 var THEMES=[["auto","Auto","#EDF1F5","#16445F","#2289BB"],["ridgeway","Ridgeway","#EDF1F5","#16445F","#2289BB"],["night","Ridgeway Night","#0B1722","#2393C9","#36A9E1"],
   ["sun","Sunlight","#FFFFFF","#000000","#0050C8"],["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["classic","Classic","#F4EFE7","#2F5D50","#E8590C"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"]];
@@ -592,10 +618,12 @@ var themeMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):{matche
 function applyTheme(){
   var pick=savedTheme(),t=pick==="auto"?(themeMq.matches?"night":"ridgeway"):pick,h=document.documentElement;
   if(t==="ridgeway")h.removeAttribute("data-theme");else h.setAttribute("data-theme",t);
+  if(document.body){if(t==="xmas")xsnow.start();else xsnow.stop();}
   var m=document.querySelector('meta[name=theme-color]');if(m)m.content={sun:"#000000",hivis:"#0D0D0D",wizard:"#2A1D55",classic:"#2F5D50",xmas:"#C8102E",glass:"#0B1020"}[t]||"#123A52";
 }
 if(themeMq.addEventListener)themeMq.addEventListener("change",applyTheme);
 applyTheme();
+if(!document.body)document.addEventListener("DOMContentLoaded",applyTheme);
 function themeForm(){
   var cur=savedTheme();
   openModal('<h2>🎨 Theme</h2><p style="margin:0;color:var(--muted);font-weight:500">Just for this phone. Auto follows your phone: Ridgeway in the day, Ridgeway Night in dark mode. Sunlight is extra contrast for working outside.</p><div class="themes">'+
