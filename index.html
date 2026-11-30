@@ -265,6 +265,38 @@ html[data-theme=xmas] .updrow:last-child{position:relative;z-index:2}
 html[data-theme=xmas] .site{background-image:repeating-linear-gradient(135deg,#C8102E 0 10px,#FFF8EE 10px 20px);background-size:100% 7px;background-position:bottom;background-repeat:no-repeat;padding-bottom:7px}
 html[data-theme=xmas] .site{position:relative;overflow:visible}
 html[data-theme=xmas] .site::before{content:"";position:absolute;left:2px;right:2px;top:-21px;height:28px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 26%27%3E%3Cpath fill=%27%23fff%27 d=%27M0 13C9 4 19 3 29 10C38 1 54 1 62 9C71 2 85 2 92 10C100 3 112 4 120 13L120 17C116 17 114 19 114 21C114 25 109 25 109 21C109 18 106 17 100 17L71 17C67 17 65 19 65 23C65 27.5 59 27.5 59 23C59 19 56 17 50 17L23 17C19 17 17 19 17 20C17 23.5 12 23.5 12 20C12 18 9 17 0 17Z%27/%3E%3Cpath fill=%27%23DDEBF5%27 d=%27M0 17C9 17 12 18 12 20L12 19C12 18 9 17.5 0 17.5ZM59 23L59 22C59 19 56 17.5 50 17.5L50 17C56 17 59 19 59 23Z%27/%3E%3C/svg%3E") repeat-x 0 0/120px 28px;filter:drop-shadow(0 2px 1px rgba(0,0,0,.25));pointer-events:none;z-index:2}
+/* ---- Christmas as glass: night scene with a decorated house behind smoked-glass cards ---- */
+html[data-theme=xmas]{--card:rgba(10,40,28,.5);--field:rgba(4,26,17,.42);--chip:rgba(255,255,255,.13);--chip2:rgba(10,40,28,.5);--line:rgba(255,255,255,.24);--muted:rgba(225,240,230,.88)}
+html[data-theme=xmas]{background:#0a2618}
+html[data-theme=xmas]::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:#0a2618 url("/crew-board/xmas-bg.jpg?v=4") center/cover no-repeat}
+html[data-theme=xmas] body::after{opacity:.5}
+html[data-theme=xmas] body{background:transparent!important;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+html[data-theme=xmas] .stick{background:rgba(8,26,51,.72);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);box-shadow:0 8px 20px -8px rgba(0,0,0,.5);border-radius:0 0 22px 22px}
+@media(max-width:560px){html[data-theme=xmas] .top .eyebrow{letter-spacing:.01em;font-size:10px}html[data-theme=xmas] .top .brand::after{font-size:22px}}
+html[data-theme=xmas] .site,html[data-theme=xmas] .wcard,html[data-theme=xmas] .dcard,html[data-theme=xmas] .wx,html[data-theme=xmas] .empty,html[data-theme=xmas] .offform,html[data-theme=xmas] .offrow,html[data-theme=xmas] .rrow,html[data-theme=xmas] .th,html[data-theme=xmas] .ftile,html[data-theme=xmas] .wday,html[data-theme=xmas] .punch,html[data-theme=xmas] .btn,html[data-theme=xmas] .tab,html[data-theme=xmas] .rbtn,html[data-theme=xmas] .round{-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%);border-color:rgba(255,255,255,.22);
+  box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.42),inset -1px -1px 0 rgba(255,255,255,.14),0 10px 28px rgba(0,0,0,.3)}
+html[data-theme=xmas] .wx,html[data-theme=xmas] .empty,html[data-theme=xmas] .wcard,html[data-theme=xmas] .wday{border:1px solid rgba(255,255,255,.2)}
+html[data-theme=xmas] .top{background:rgba(160,14,36,.82);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);border-radius:0 0 22px 22px;box-shadow:inset 0 -1px 0 rgba(255,255,255,.25),0 10px 26px rgba(0,0,0,.35)}
+html[data-theme=xmas] .tabs .tab:not(.on){background:rgba(10,40,28,.55);color:#fff}
+html[data-theme=xmas] .btn:not(.pri):not(.org){background:rgba(10,40,28,.6);color:#fff}
+html[data-theme=xmas] .modal{background:rgba(3,10,20,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+html[data-theme=xmas] .box2{background:rgba(10,40,28,.8);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.22)}
+html[data-theme=xmas] .wrap{z-index:2;padding-bottom:calc(290px + env(safe-area-inset-bottom))!important}
+html[data-theme=xmas] body::before,html[data-theme=xmas] body::after{z-index:1}
+html[data-theme=xmas]::after{content:"";position:fixed;left:50%;top:54%;transform:translate(-50%,-50%);width:min(96vw,560px);aspect-ratio:752/887;z-index:0;pointer-events:none;
+  background:url("/crew-board/xmas-wreath.jpg?v=3") center/contain no-repeat;-webkit-mask-image:radial-gradient(closest-side,#000 72%,transparent 100%);mask-image:radial-gradient(closest-side,#000 72%,transparent 100%)}
+html[data-theme=xmas] .wrap::after{display:block;content:"";position:fixed;left:0;right:0;bottom:0;height:calc(var(--pile,60px) + env(safe-area-inset-bottom));z-index:-1;transform:none;width:auto;
+  background:url("/crew-board/xmas-snow.webp?v=2") repeat-x left top/auto calc(var(--pile,60px) + 6px),linear-gradient(#f4f7fb,#f4f7fb) no-repeat bottom/100% env(safe-area-inset-bottom);-webkit-mask-image:none;mask-image:none;pointer-events:none;filter:drop-shadow(0 -6px 14px rgba(0,0,0,.35))}
+html[data-theme=xmas] .foot,html[data-theme=glass] .foot{margin-top:18px;padding:12px 14px 14px;border-radius:22px;background:rgba(10,40,28,.52);border:1px solid rgba(255,255,255,.2);
+  -webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.35),0 10px 26px rgba(0,0,0,.3)}
+html[data-theme=glass] .foot{background:rgba(8,22,36,.6)}
+html[data-theme=xmas] .foot .legend,html[data-theme=glass] .foot .legend{margin-top:0}
+#xpole{position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom) - 6px);width:140px;height:270px;z-index:1;pointer-events:none;display:none;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+#xpole img{width:100%;height:100%;display:block}
+#xpole .xt{position:absolute;left:9%;right:9%;top:13.5%;height:16%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#A3172A;font-family:Lexend,system-ui,sans-serif;text-shadow:0 1px 0 rgba(255,255,255,.6);line-height:1;transform:rotate(-.5deg)}
+#xpole .xt b{font-size:25px;font-weight:800}#xpole .xt small{font-size:8.5px;font-weight:700;letter-spacing:.06em;margin-top:2px;color:#6B2A22}#xpole .xt i{font-style:normal;font-size:14px;font-weight:800;text-align:center;line-height:1.05}
+html[data-theme=xmas] #xpole.on{display:block}
+
 html[data-theme=xmas] .top{position:relative}
 html[data-theme=xmas] .top::before,html[data-theme=xmas] .top::after{content:"";position:absolute;left:0;right:0;bottom:-30px;height:34px;background-repeat:repeat-x;background-size:120px 34px;pointer-events:none;z-index:3}
 html[data-theme=xmas] .top::before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 34%27%3E%3Cdefs%3E%3CradialGradient id=%27g0%27%3E%3Cstop offset=%270%27 stop-color=%27%23FF2A2A%27 stop-opacity=%27.75%27/%3E%3Cstop offset=%271%27 stop-color=%27%23FF2A2A%27 stop-opacity=%270%27/%3E%3C/radialGradient%3E%3CradialGradient id=%27g1%27%3E%3Cstop offset=%270%27 stop-color=%27%23FFC81E%27 stop-opacity=%27.75%27/%3E%3Cstop offset=%271%27 stop-color=%27%23FFC81E%27 stop-opacity=%270%27/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2715%27 cy=%2719%27 r=%2711%27 fill=%27url%28%23g0%29%27/%3E%3Crect x=%2712.5%27 y=%278%27 width=%275%27 height=%275%27 rx=%271%27 fill=%27%231E3326%27/%3E%3Cellipse cx=%2715%27 cy=%2719%27 rx=%274.2%27 ry=%276.8%27 fill=%27%23FF2A2A%27/%3E%3Cellipse cx=%2713.7%27 cy=%2716.5%27 rx=%271.2%27 ry=%272.2%27 fill=%27%23fff%27 fill-opacity=%27.6%27/%3E%3Ccircle cx=%2775%27 cy=%2719%27 r=%2711%27 fill=%27url%28%23g1%29%27/%3E%3Crect x=%2772.5%27 y=%278%27 width=%275%27 height=%275%27 rx=%271%27 fill=%27%231E3326%27/%3E%3Cellipse cx=%2775%27 cy=%2719%27 rx=%274.2%27 ry=%276.8%27 fill=%27%23FFC81E%27/%3E%3Cellipse cx=%2773.7%27 cy=%2716.5%27 rx=%271.2%27 ry=%272.2%27 fill=%27%23fff%27 fill-opacity=%27.6%27/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 34%27%3E%3Cpath d=%27M0 3Q15 12 30 3T60 3T90 3T120 3%27 fill=%27none%27 stroke=%27%231E3326%27 stroke-width=%272%27/%3E%3C/svg%3E");animation:xlA 1.6s steps(1) infinite}
@@ -492,7 +524,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.11.29-4";
+var APP_VERSION="2026.11.29-6";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -531,15 +563,26 @@ function render(){
   else if(loadErr)h+='<div class="editbar"><span>Couldn\'t reach the board — showing the last copy. Tap ↻ to try again.</span></div>';
   if(!loaded&&loading&&!state.jobs.length)h+='<div class="empty">Loading the schedule…</div>';
   if(view==="day")h+=renderDay();else if(view==="week")h+=renderWeek();else if(view==="jobs")h+=renderJobs();else if(view==="off")h+=renderOff();else if(view==="forms")h+=renderForms();else h+=renderCrew();
-  h+='<div class="legend">'+TYPES.map(function(t){return '<span><i style="background:'+t.c+'"></i>'+t.n+'</span>';}).join("")+'</div>';
+  h+='<div class="foot"><div class="legend">'+TYPES.map(function(t){return '<span><i style="background:'+t.c+'"></i>'+t.n+'</span>';}).join("")+'</div>';
   if(state.updatedAt)h+='<div class="ro">Last updated '+new Date(state.updatedAt).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+'</div>';
   h+='<div class="updrow" id="pushRow"></div>';
-  h+='<div class="updrow"><button class="btn sm" data-a="checkUpd">Check for updates</button><button class="btn sm" data-a="theme">🎨 Theme</button><span>App version '+APP_VERSION+'</span></div>';
+  h+='<div class="updrow"><button class="btn sm" data-a="checkUpd">Check for updates</button><button class="btn sm" data-a="theme">🎨 Theme</button><span>App version '+APP_VERSION+'</span></div></div>';
   root.innerHTML=h;
   setTimeout(pushUI,0);
 }
 function tab(v,n){return '<button class="tab'+(view===v?' on':'')+'" data-a="go" data-v="'+v+'">'+n+'</button>';}
 
+/* Christmas theme: the snow pile gets a little deeper every day until Christmas */
+(function(){var d=new Date(),y=d.getFullYear(),start=new Date(y,10,25),xm=new Date(y,11,25),f;
+  if(d.getMonth()===0)f=1;else f=Math.max(0,Math.min(1,(d-start)/(xm-start)));
+  document.documentElement.style.setProperty("--pile",Math.round(46+124*f)+"px");
+  var t=new Date(y,d.getMonth(),d.getDate()),left=Math.round((xm-t)/864e5),txt;
+  if(d.getMonth()===11&&left===0)txt='<i>Merry<br>Christmas!</i>';
+  else if(left>0&&left<=40)txt='<b>'+left+'</b><small>'+(left===1?'SLEEP TO GO!':'SLEEPS TO GO')+'</small>';
+  if(!txt)return;
+  var el=document.createElement("div");el.id="xpole";el.className="on";el.setAttribute("aria-hidden","true");
+  el.innerHTML='<img src="/crew-board/xmas-post.webp?v=1" alt=""><div class="xt">'+txt+'</div>';
+  document.body.appendChild(el);})();
 /* ---------- themes: each phone picks its own (saved on the device) ---------- */
 var THEMES=[["auto","Auto","#EDF1F5","#16445F","#2289BB"],["ridgeway","Ridgeway","#EDF1F5","#16445F","#2289BB"],["night","Ridgeway Night","#0B1722","#2393C9","#36A9E1"],
   ["sun","Sunlight","#FFFFFF","#000000","#0050C8"],["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["classic","Classic","#F4EFE7","#2F5D50","#E8590C"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"]];
