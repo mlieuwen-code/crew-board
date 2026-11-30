@@ -281,7 +281,7 @@ html[data-theme=xmas] .tabs .tab:not(.on){background:rgba(10,40,28,.55);color:#f
 html[data-theme=xmas] .btn:not(.pri):not(.org){background:rgba(10,40,28,.6);color:#fff}
 html[data-theme=xmas] .modal{background:rgba(3,10,20,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 html[data-theme=xmas] .box2{background:rgba(10,40,28,.8);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.22)}
-html[data-theme=xmas] .wrap{z-index:2;padding-bottom:calc(var(--pile,60px) + 40px + env(safe-area-inset-bottom))!important}
+html[data-theme=xmas] .wrap{z-index:2;padding-bottom:calc(240px + env(safe-area-inset-bottom))!important}
 html[data-theme=xmas] body::before,html[data-theme=xmas] body::after{z-index:1}
 html[data-theme=xmas]::after{content:"";position:fixed;left:50%;top:54%;transform:translate(-50%,-50%);width:min(96vw,560px);aspect-ratio:752/887;z-index:0;pointer-events:none;
   background:url("/crew-board/xmas-wreath.jpg?v=3") center/contain no-repeat;-webkit-mask-image:radial-gradient(closest-side,#000 72%,transparent 100%);mask-image:radial-gradient(closest-side,#000 72%,transparent 100%)}
@@ -291,6 +291,11 @@ html[data-theme=xmas] .foot,html[data-theme=glass] .foot{margin-top:18px;padding
   -webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.35),0 10px 26px rgba(0,0,0,.3)}
 html[data-theme=glass] .foot{background:rgba(8,22,36,.6)}
 html[data-theme=xmas] .foot .legend,html[data-theme=glass] .foot .legend{margin-top:0}
+html[data-theme=xmas] .wrap[data-xdays]::before{content:attr(data-xdays);position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 6px);z-index:-1;width:max-content;min-width:64px;height:210px;
+  box-sizing:border-box;padding:6px 10px 0;text-align:center;font-weight:700;font-size:14px;line-height:1.15;color:#B3122B;text-shadow:none;white-space:nowrap;pointer-events:none;
+  background:linear-gradient(#FFF8EE,#FFF8EE) top center/100% 26px no-repeat,linear-gradient(#B3122B,#B3122B) top center/100% 3px no-repeat,
+    repeating-linear-gradient(135deg,#C8102E 0 9px,#FFF8EE 9px 18px) bottom center/13px calc(100% - 26px) no-repeat;
+  border-radius:8px 8px 0 0;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
 html[data-theme=xmas] .top{position:relative}
 html[data-theme=xmas] .top::before,html[data-theme=xmas] .top::after{content:"";position:absolute;left:0;right:0;bottom:-30px;height:34px;background-repeat:repeat-x;background-size:120px 34px;pointer-events:none;z-index:3}
 html[data-theme=xmas] .top::before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 34%27%3E%3Cdefs%3E%3CradialGradient id=%27g0%27%3E%3Cstop offset=%270%27 stop-color=%27%23FF2A2A%27 stop-opacity=%27.75%27/%3E%3Cstop offset=%271%27 stop-color=%27%23FF2A2A%27 stop-opacity=%270%27/%3E%3C/radialGradient%3E%3CradialGradient id=%27g1%27%3E%3Cstop offset=%270%27 stop-color=%27%23FFC81E%27 stop-opacity=%27.75%27/%3E%3Cstop offset=%271%27 stop-color=%27%23FFC81E%27 stop-opacity=%270%27/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2715%27 cy=%2719%27 r=%2711%27 fill=%27url%28%23g0%29%27/%3E%3Crect x=%2712.5%27 y=%278%27 width=%275%27 height=%275%27 rx=%271%27 fill=%27%231E3326%27/%3E%3Cellipse cx=%2715%27 cy=%2719%27 rx=%274.2%27 ry=%276.8%27 fill=%27%23FF2A2A%27/%3E%3Cellipse cx=%2713.7%27 cy=%2716.5%27 rx=%271.2%27 ry=%272.2%27 fill=%27%23fff%27 fill-opacity=%27.6%27/%3E%3Ccircle cx=%2775%27 cy=%2719%27 r=%2711%27 fill=%27url%28%23g1%29%27/%3E%3Crect x=%2772.5%27 y=%278%27 width=%275%27 height=%275%27 rx=%271%27 fill=%27%231E3326%27/%3E%3Cellipse cx=%2775%27 cy=%2719%27 rx=%274.2%27 ry=%276.8%27 fill=%27%23FFC81E%27/%3E%3Cellipse cx=%2773.7%27 cy=%2716.5%27 rx=%271.2%27 ry=%272.2%27 fill=%27%23fff%27 fill-opacity=%27.6%27/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 120 34%27%3E%3Cpath d=%27M0 3Q15 12 30 3T60 3T90 3T120 3%27 fill=%27none%27 stroke=%27%231E3326%27 stroke-width=%272%27/%3E%3C/svg%3E");animation:xlA 1.6s steps(1) infinite}
@@ -569,7 +574,9 @@ function tab(v,n){return '<button class="tab'+(view===v?' on':'')+'" data-a="go"
 /* Christmas theme: the snow pile gets a little deeper every day until Christmas */
 (function(){var d=new Date(),y=d.getFullYear(),start=new Date(y,10,25),xm=new Date(y,11,25),f;
   if(d.getMonth()===0)f=1;else f=Math.max(0,Math.min(1,(d-start)/(xm-start)));
-  document.documentElement.style.setProperty("--pile",Math.round(36+124*f)+"px");})();
+  document.documentElement.style.setProperty("--pile",Math.round(36+124*f)+"px");
+  var t=new Date(y,d.getMonth(),d.getDate()),left=Math.round((xm-t)/864e5),r=document.getElementById("root");
+  if(r){if(d.getMonth()===11&&left===0)r.setAttribute("data-xdays","Merry Christmas!");else if(left>0&&left<=40)r.setAttribute("data-xdays",left+(left===1?" sleep!":" sleeps"));else r.removeAttribute("data-xdays");}})();
 /* ---------- themes: each phone picks its own (saved on the device) ---------- */
 var THEMES=[["auto","Auto","#EDF1F5","#16445F","#2289BB"],["ridgeway","Ridgeway","#EDF1F5","#16445F","#2289BB"],["night","Ridgeway Night","#0B1722","#2393C9","#36A9E1"],
   ["sun","Sunlight","#FFFFFF","#000000","#0050C8"],["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["classic","Classic","#F4EFE7","#2F5D50","#E8590C"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"]];
