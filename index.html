@@ -222,6 +222,25 @@ html[data-theme=glass] .btn.org{background:rgba(255,106,193,.5)}
 html[data-theme=glass] .modal{background:rgba(5,8,20,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 html[data-theme=glass] .box2{background:rgba(30,36,64,.55)}
 @media(prefers-reduced-motion:reduce){html[data-theme=glass] body::before{animation:none}}
+/* ---- Knit theme: cable-knit sweater background, linen patch cards with stitched edges, embroidered village ---- */
+html[data-theme=knit]{--bg:#EFE6D4;--card:#F6EEDC;--ink:#1E2A4A;--muted:#5D6681;--line:#D9CBB0;--field:#FBF6EC;--chip:#E9DEC7;--chip2:#F1E8D6;
+  --accent:#24345F;--tint:#EDE3CE;--tint2:#E6DAC1;--deep:#24345F;--orange:#B8322E;--on:#FBF6EC;--on2:#FBF6EC;
+  --msbg:#F6E1DA;--lobg:#F5E7C2;--loink:#6E4B12;--awaybg:#E9DEC7;--awayink:#4A4F63;
+  --hdr:linear-gradient(rgba(30,44,82,.9),rgba(30,44,82,.9)),url("/crew-board/knit-bg.webp") center/180px;color-scheme:light}
+html[data-theme=knit] body{background:#EFE6D4 url("/crew-board/knit-bg.webp") center top/240px repeat fixed}
+html[data-theme=knit] .site,html[data-theme=knit] .wcard,html[data-theme=knit] .dcard,html[data-theme=knit] .wx,html[data-theme=knit] .empty,html[data-theme=knit] .offform,html[data-theme=knit] .offrow,html[data-theme=knit] .rrow,html[data-theme=knit] .ftile,html[data-theme=knit] .wday,html[data-theme=knit] .punch,html[data-theme=knit] .foot,html[data-theme=knit] .box2{background:var(--card) url("/crew-board/knit-linen.webp") center/192px;outline:2px dashed rgba(36,52,95,.32);outline-offset:-7px;box-shadow:0 3px 0 rgba(120,100,70,.18),0 10px 22px -10px rgba(90,70,40,.35)}
+html[data-theme=knit] .wx,html[data-theme=knit] .empty,html[data-theme=knit] .foot,html[data-theme=knit] .wday{border:1px solid #D9CBB0}
+html[data-theme=knit] .top{border-bottom:0;box-shadow:0 6px 18px -8px rgba(30,44,82,.6)}
+html[data-theme=knit] .top::after{content:"";position:absolute;left:12px;right:12px;bottom:7px;border-bottom:2px dashed rgba(251,246,236,.55);pointer-events:none}
+html[data-theme=knit] .top{position:relative}
+html[data-theme=knit] .top .brand b{background:none;-webkit-text-fill-color:#FBF6EC;color:#FBF6EC}
+html[data-theme=knit] .top .eyebrow{color:#C9D3EA}
+html[data-theme=knit] .stick{background:rgba(239,230,212,.92)}
+html[data-theme=knit] .tab{background:#F6EEDC url("/crew-board/knit-linen.webp") center/192px;border-color:#D9CBB0}
+html[data-theme=knit] .tab.on,html[data-theme=knit] .btn.pri,html[data-theme=knit] .map{background:#24345F;outline:2px dashed rgba(251,246,236,.55);outline-offset:-5px}
+html[data-theme=knit] .btn.org{outline:2px dashed rgba(251,246,236,.55);outline-offset:-5px}
+html[data-theme=knit] .wrap{position:relative;z-index:1;padding-bottom:calc(min(54vw,320px) + 24px + env(safe-area-inset-bottom))}
+html[data-theme=knit] .wrap::after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:env(safe-area-inset-bottom);width:min(104vw,620px);height:min(54vw,320px);background:url("/crew-board/knit-scene.webp") center bottom/contain no-repeat;pointer-events:none;filter:drop-shadow(0 -2px 6px rgba(90,70,40,.25))}
 /* ---- deficiency list (folded) ---- */
 .punch{background:var(--tint);border:1px solid var(--line);border-radius:14px;margin:12px 0}
 .punch summary{list-style:none;cursor:pointer;padding:12px 16px;font-weight:600;display:flex;align-items:center;gap:8px}
@@ -527,7 +546,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.11.30-1";
+var APP_VERSION="2026.12.01-1";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -611,7 +630,7 @@ var xsnow=(function(){
 })();
 /* ---------- themes: each phone picks its own (saved on the device) ---------- */
 var THEMES=[["auto","Auto","#EDF1F5","#16445F","#2289BB"],["ridgeway","Ridgeway","#EDF1F5","#16445F","#2289BB"],["night","Ridgeway Night","#0B1722","#2393C9","#36A9E1"],
-  ["sun","Sunlight","#FFFFFF","#000000","#0050C8"],["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["classic","Classic","#F4EFE7","#2F5D50","#E8590C"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"]];
+  ["sun","Sunlight","#FFFFFF","#000000","#0050C8"],["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["classic","Classic","#F4EFE7","#2F5D50","#E8590C"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["knit","Cozy Winter","#EFE6D4","#24345F","#B8322E"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"]];
 var THEME_DARK={night:1,hivis:1,wizard:1,xmas:1,glass:1},THEME_KEY="cjb-theme";
 function savedTheme(){try{return localStorage.getItem(THEME_KEY)||"auto";}catch(e){return "auto";}}
 var themeMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):{matches:false};
@@ -619,7 +638,7 @@ function applyTheme(){
   var pick=savedTheme(),t=pick==="auto"?(themeMq.matches?"night":"ridgeway"):pick,h=document.documentElement;
   if(t==="ridgeway")h.removeAttribute("data-theme");else h.setAttribute("data-theme",t);
   if(document.body){if(t==="xmas")xsnow.start();else xsnow.stop();}
-  var m=document.querySelector('meta[name=theme-color]');if(m)m.content={sun:"#000000",hivis:"#0D0D0D",wizard:"#2A1D55",classic:"#2F5D50",xmas:"#C8102E",glass:"#0B1020"}[t]||"#123A52";
+  var m=document.querySelector('meta[name=theme-color]');if(m)m.content={sun:"#000000",hivis:"#0D0D0D",wizard:"#2A1D55",classic:"#2F5D50",xmas:"#C8102E",glass:"#0B1020",knit:"#1E2C52"}[t]||"#123A52";
 }
 if(themeMq.addEventListener)themeMq.addEventListener("change",applyTheme);
 applyTheme();

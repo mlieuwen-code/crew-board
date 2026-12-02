@@ -630,7 +630,7 @@ var xsnow=(function(){
 })();
 /* ---------- themes: each phone picks its own (saved on the device) ---------- */
 var THEMES=[["auto","Auto","#EDF1F5","#16445F","#2289BB"],["ridgeway","Ridgeway","#EDF1F5","#16445F","#2289BB"],["night","Ridgeway Night","#0B1722","#2393C9","#36A9E1"],
-  ["sun","Sunlight","#FFFFFF","#000000","#0050C8"],["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["classic","Classic","#F4EFE7","#2F5D50","#E8590C"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["knit","Knit","#EFE6D4","#24345F","#B8322E"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"]];
+  ["sun","Sunlight","#FFFFFF","#000000","#0050C8"],["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["classic","Classic","#F4EFE7","#2F5D50","#E8590C"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["knit","Cozy Winter","#EFE6D4","#24345F","#B8322E"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"]];
 var THEME_DARK={night:1,hivis:1,wizard:1,xmas:1,glass:1},THEME_KEY="cjb-theme";
 function savedTheme(){try{return localStorage.getItem(THEME_KEY)||"auto";}catch(e){return "auto";}}
 var themeMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):{matches:false};
