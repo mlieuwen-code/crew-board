@@ -1,0 +1,15 @@
+{
+ "id": "/crew-board/dev/",
+ "name": "Crew Board DEV",
+ "short_name": "Board DEV",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#EDF1F5",
+ "theme_color": "#E8590C",
+ "icons": [
+  {"src": "dev-icon-192.png", "sizes": "192x192", "type": "image/png"},
+  {"src": "dev-icon-512.png", "sizes": "512x512", "type": "image/png"},
+  {"src": "dev-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}

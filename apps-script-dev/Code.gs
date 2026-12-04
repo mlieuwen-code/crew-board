@@ -1,0 +1,317 @@
+/**
+ * *** DEV COPY - built by make_dev.py. Test data only. Never paste this into the live project. ***
+ * Crew Job Board — Google Apps Script backend
+ * Ridgeway Aluminum · Railings
+ *
+ * What it does:
+ *  - Reads the "Ridgeway Schedule" Google Calendar and turns each event into a site card
+ *    (blue = Install, red = Measure, green = Fab, pink = Pickup/Delivery, purple/orange = Other,
+ *    grey "Away" events are skipped).
+ *  - Keeps the jobsite list, crew list and everything you type on a card (crew, leave-offs,
+ *    to-dos, measures, notes) in one file in your Google Drive.
+ *  - The crew app (GitHub Pages) reads from here. Phones need the crew code to see it; only the manager PIN can save.
+ *
+ * Setup: see README in the repo. Deploy as a Web app → Execute as: Me → Who has access: Anyone.
+ */
+
+// ===== Settings you can change =====
+// Manager PIN: set it in Project Settings → Script properties as ADMIN_PIN (kept out of this public code).
+// If it isn't set, nothing can unlock (a random value is used).
+const ADMIN_PIN = PropertiesService.getScriptProperties().getProperty('DEV_ADMIN_PIN') || Utilities.getUuid();
+// Crew code: set it in Script properties as CREW_CODE. Phones need it to see the board (entered once, or via a link
+// like https://mlieuwen-code.github.io/crew-board/?code=XXXX). If CREW_CODE isn't set, the board stays open.
+const CREW_CODE = PropertiesService.getScriptProperties().getProperty('DEV_CREW_CODE') || '';
+const PIN_MAX_TRIES = 5, PIN_LOCK_MIN = 15;     // 5 wrong manager PINs → PIN locked for 15 minutes
+const CALENDAR_ID = 'm.lieuwen@gmail.com';     // the Ridgeway Schedule calendar (shared with matt@ridgewayaluminum.com)
+const CALENDAR_NAME = 'Ridgeway Schedule';     // used if the ID can't be opened
+const DATA_FILE_NAME = 'Crew Job Board - DEV data.json';
+const LIVE_DATA_FILE_NAME = 'Crew Job Board - data.json';   // only ever read, by seedFromLive()
+const NOTIFY_EMAIL = 'matt@ridgewayaluminum.com';  // time-off requests are emailed here
+const APP_URL = 'https://mlieuwen-code.github.io/crew-board/dev/';
+const DAYS_BACK = 7;                           // calendar days to read before this week's Monday
+const DAYS_AHEAD = 42;                         // and how far ahead
+// ===================================
+
+const COLOR_TYPE = { '9': 'install', '11': 'measure', '10': 'fab', '4': 'pickup', '3': 'other', '6': 'other' };
+const SEED = { crew: [], jobs: [], days: {}, weeks: {} };   // empty starter; the real list lives in the Drive file
+
+/* ---- security checks ---- */
+function norm_(c) { return String(c || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }   // capitals and spaces don't matter
+function codeOk_(c) { return !CREW_CODE || norm_(c) === norm_(CREW_CODE); }
+function pinLocked_() { return !!CacheService.getScriptCache().get('pinLock'); }
+// true only for the right PIN while not locked out; wrong tries are counted and lock the PIN for a while
+function pinOk_(p) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('pinLock')) return false;
+  if (String(p || '') === String(ADMIN_PIN)) return true;
+  const n = Number(cache.get('pinFails') || 0) + 1;
+  if (n >= PIN_MAX_TRIES) { cache.put('pinLock', '1', PIN_LOCK_MIN * 60); cache.remove('pinFails'); }
+  else cache.put('pinFails', String(n), PIN_LOCK_MIN * 60);
+  return false;
+}
+function pinErr_() { return json_({ ok: false, error: pinLocked_() ? 'locked' : 'wrong pin' }); }
+
+function pushSubs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('dev_pushSubs') || '[]'); } catch (e) { return []; } }
+function savePushSubs_(subs) { PropertiesService.getScriptProperties().setProperty('dev_pushSubs', JSON.stringify(subs.slice(-60))); }
+// Run once from the editor after adding push: asks Google for permission to send to the phones' push services.
+function authorizePush() { UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true }); Logger.log('push ready, ' + pushSubs_().length + ' phones'); }
+
+function doGet(e) {
+  const action = (e && e.parameter && e.parameter.action) || 'board';
+  try {
+    if (action === 'board') {
+      if (!codeOk_(e.parameter.code)) return json_({ ok: false, error: 'code' });
+      return json_({ ok: true, state: boardWithCalendar_() });
+    }
+    if (action === 'ping') return json_({ ok: true });
+    if (action === 'vapid') return json_({ ok: true, key: PropertiesService.getScriptProperties().getProperty('dev_vapidPublic') || '' });
+    return json_({ ok: false, error: 'unknown action' });
+  } catch (err) {
+    return json_({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse(e.postData.contents || '{}'); } catch (x) { return json_({ ok: false, error: 'bad request' }); }
+  try {
+    if (body.action === 'checkPin') {
+      if (!pinOk_(body.pin)) return pinErr_();
+      return json_({ ok: true, crewCode: CREW_CODE });   // the manager's phone also gets the crew code
+    }
+    // everything below needs the crew code (manager actions also need the PIN)
+    if (body.action !== 'unsubscribe' && !codeOk_(body.code)) return json_({ ok: false, error: 'code' });
+    // ---- push notifications (phones that turned them on; manager sends) ----
+    if (body.action === 'subscribe') return withLock_(() => {
+      const sub = body.sub || {}, k = sub.keys || {};
+      if (!/^https:\/\//.test(String(sub.endpoint || '')) || !k.p256dh || !k.auth) return json_({ ok: false, error: 'bad subscription' });
+      const subs = pushSubs_().filter(x => x.endpoint !== sub.endpoint);
+      subs.push({ endpoint: String(sub.endpoint), keys: { p256dh: String(k.p256dh), auth: String(k.auth) }, name: String(body.name || '').slice(0, 40), at: Date.now() });
+      savePushSubs_(subs); return json_({ ok: true });
+    });
+    if (body.action === 'unsubscribe') return withLock_(() => { savePushSubs_(pushSubs_().filter(x => x.endpoint !== String(body.endpoint || ''))); return json_({ ok: true }); });
+    if (body.action === 'pushInfo') {
+      if (!pinOk_(body.pin)) return pinErr_();
+      const pr = PropertiesService.getScriptProperties();
+      return json_({ ok: true, subs: pushSubs_(), vapidPublic: pr.getProperty('dev_vapidPublic') || '', vapidPrivate: pr.getProperty('dev_vapidPrivate') || '' });
+    }
+    if (body.action === 'setVapid') {
+      if (!pinOk_(body.pin)) return pinErr_();
+      const pr = PropertiesService.getScriptProperties();
+      if (pr.getProperty('dev_vapidPublic') && !body.replace) return json_({ ok: false, error: 'keys already set' });
+      pr.setProperties({ dev_vapidPublic: String(body.publicKey || ''), dev_vapidPrivate: JSON.stringify(body.privateJwk || {}) });
+      return json_({ ok: true });
+    }
+    if (body.action === 'pushSend') {
+      // the manager's app builds each signed + encrypted message; this just delivers them (push services don't allow browsers to post directly)
+      if (!pinOk_(body.pin)) return pinErr_();
+      const msgs = (body.msgs || []).filter(m => /^https:\/\//.test(String(m.endpoint || ''))).slice(0, 100);
+      const res = msgs.length ? UrlFetchApp.fetchAll(msgs.map(m => ({ url: m.endpoint, method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', headers: m.headers || {}, payload: Utilities.base64Decode(m.body || '') }))) : [];
+      const codes = res.map(r => r.getResponseCode());
+      const dead = msgs.filter((m, i) => codes[i] === 404 || codes[i] === 410).map(m => m.endpoint);
+      if (dead.length) withLock_(() => savePushSubs_(pushSubs_().filter(x => dead.indexOf(x.endpoint) < 0)));
+      return json_({ ok: true, codes: codes, sent: codes.filter(c => c >= 200 && c < 300).length, removed: dead.length });
+    }
+    if (body.action === 'requestOff') return withLock_(() => {
+      const r = body.request || {};
+      const name = String(r.name || '').trim().slice(0, 60), from = String(r.from || ''), to = String(r.to || r.from || '');
+      if (!name || !/^\d{4}-\d\d-\d\d$/.test(from) || !/^\d{4}-\d\d-\d\d$/.test(to) || to < from) return json_({ ok: false, error: 'Fill in your name and the dates' });
+      const st = readState_();
+      const item = { id: Utilities.getUuid().slice(0, 8), name: name, from: from, to: to, note: String(r.note || '').slice(0, 300), status: 'pending', created: Date.now() };
+      st.timeOff.push(item); writeState_(st);
+      try { emailRequest_(item); } catch (err) { console.warn('email failed: ' + err); }
+      return json_({ ok: true });
+    });
+    if (body.action === 'listOff') {
+      if (!pinOk_(body.pin)) return pinErr_();
+      return json_({ ok: true, timeOff: readState_().timeOff });
+    }
+    if (body.action === 'offStatus') {
+      if (!pinOk_(body.pin)) return pinErr_();
+      return withLock_(() => {
+        const st = readState_();
+        const x = st.timeOff.find(t => t.id === body.id);
+        if (!x) return json_({ ok: false, error: 'not found' });
+        let calNote = '';
+        if (body.status === 'approved') {
+          x.status = 'approved'; x.decided = Date.now();
+          if (!x.calEventId) { try { x.calEventId = addAwayEvent_(x); } catch (err) { calNote = String(err && err.message || err); } }
+        } else {
+          if (x.calEventId) { try { removeAwayEvent_(x.calEventId); x.calEventId = ''; } catch (err) { calNote = String(err && err.message || err); } }
+          if (body.status === 'delete') st.timeOff = st.timeOff.filter(t => t.id !== body.id);
+          else { x.status = 'declined'; x.decided = Date.now(); }
+        }
+        writeState_(st);
+        return json_({ ok: true, timeOff: st.timeOff, calNote: calNote });
+      });
+    }
+    if (body.action === 'save') {
+      if (!pinOk_(body.pin)) return pinErr_();
+      const lock = LockService.getScriptLock();
+      lock.waitLock(20000);
+      try {
+        const st = body.state || {};
+        st.timeOff = readState_().timeOff;   // time-off requests are only changed by their own actions
+        delete st.calAway; delete st.calError;
+        st.updatedAt = Date.now();
+        writeState_(st);
+        return json_({ ok: true, updatedAt: st.updatedAt });
+      } finally { lock.releaseLock(); }
+    }
+    return json_({ ok: false, error: 'unknown action' });
+  } catch (err) {
+    return json_({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+/* ---------- storage (one JSON file in your Drive) ---------- */
+function dataFile_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('DEV_DATA_FILE_ID');
+  if (id) { try { return DriveApp.getFileById(id); } catch (x) {} }
+  const found = DriveApp.getFilesByName(DATA_FILE_NAME);
+  const f = found.hasNext() ? found.next() : DriveApp.createFile(DATA_FILE_NAME, JSON.stringify(SEED), 'application/json');
+  props.setProperty('DEV_DATA_FILE_ID', f.getId());
+  return f;
+}
+function readState_() {
+  const st = JSON.parse(dataFile_().getBlob().getDataAsString() || '{}');
+  st.crew = st.crew || []; st.jobs = st.jobs || []; st.days = st.days || {}; st.weeks = st.weeks || {}; st.timeOff = st.timeOff || [];
+  return st;
+}
+function writeState_(st) {
+  const f = dataFile_();
+  if (f.getName() !== DATA_FILE_NAME) throw new Error('DEV backend pointed at the wrong data file: ' + f.getName());
+  f.setContent(JSON.stringify(st));
+}
+
+/* ---------- calendar ---------- */
+function calendar_() {
+  let cal = null;
+  try { cal = CalendarApp.getCalendarById(CALENDAR_ID); } catch (x) {}
+  if (!cal) { try { cal = CalendarApp.subscribeToCalendar(CALENDAR_ID, { hidden: true }); } catch (x) {} }
+  if (!cal) { const named = CalendarApp.getCalendarsByName(CALENDAR_NAME); if (named.length) cal = named[0]; }
+  if (!cal) throw new Error('Can\'t open the Ridgeway Schedule calendar from this Google account');
+  return cal;
+}
+function boardWithCalendar_() {
+  const st = readState_();
+  const tz = Session.getScriptTimeZone();
+  const today = new Date();
+  const mon = new Date(today); mon.setDate(today.getDate() - ((today.getDay() + 6) % 7)); mon.setHours(0, 0, 0, 0);
+  const from = new Date(mon); from.setDate(from.getDate() - DAYS_BACK);
+  const to = new Date(mon); to.setDate(to.getDate() + DAYS_AHEAD);
+  const fmt = d => Utilities.formatDate(d, tz, 'yyyy-MM-dd');
+  try {
+    const events = calendar_().getEvents(from, to).map(ev => {
+      const allDay = ev.isAllDayEvent();
+      return {
+        id: ev.getId(),
+        summary: ev.getTitle(),
+        colorId: String(ev.getColor() || ''),
+        start: allDay ? { date: fmt(ev.getAllDayStartDate()) } : { dateTime: Utilities.formatDate(ev.getStartTime(), tz, "yyyy-MM-dd'T'HH:mm") },
+        end: allDay ? { date: fmt(ev.getAllDayEndDate()) } : {}
+      };
+    });
+    applyCalendar_(st, events, fmt(from), fmt(to));
+    const booked = {}; st.timeOff.forEach(t => { if (t.calEventId) booked[t.calEventId] = 1; });
+    st.calAway = events.filter(ev => ev.colorId === '8' && ev.summary && !booked[ev.id]).map(ev => {
+      const f = ev.start.date || ev.start.dateTime.slice(0, 10);
+      const t = ev.end.date ? addDays_(ev.end.date, -1) : f;
+      return { title: ev.summary.trim(), from: f, to: t < f ? f : t };
+    });
+    st.calSync = Date.now();
+  } catch (err) {
+    st.calError = String(err && err.message || err);
+  }
+  st.timeOff = st.timeOff.filter(t => t.status === 'approved').map(t => ({ name: t.name, from: t.from, to: t.to, status: 'approved' }));
+  return st;
+}
+
+/* same matching rules the board uses: jobsite name in the event title, or a builder with only one job */
+function wordIn_(t, w) { return new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(t); }
+function matchJob_(st, title) {
+  const t = title.toLowerCase(); let best = null;
+  st.jobs.forEach(j => {
+    // the jobsite name, plus any other names it goes by on the calendar ("Vara" for Vara Apartments)
+    [j.name].concat(String(j.aka || '').split(',')).forEach(x => { const n = String(x || '').trim().toLowerCase(); if (n && wordIn_(t, n) && (!best || n.length > best.n.length)) best = { j: j, n: n }; });
+  });
+  if (best) best = best.j;
+  if (best) return best;
+  const hits = st.jobs.filter(j => { const b = (j.builder || '').toLowerCase(); return b && wordIn_(t, b); });
+  return hits.length === 1 ? hits[0] : null;
+}
+function addDays_(k, n) { const p = k.split('-'); const d = new Date(+p[0], +p[1] - 1, +p[2] + n); return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+function weekday_(k) { const p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); }
+function eventDays_(ev) {
+  const out = [], s = ev.start || {}, e = ev.end || {};
+  if (s.date) { let k = s.date; const end = e.date || addDays_(k, 1); while (k < end) { const w = weekday_(k); if (w !== 0 && w !== 6) out.push(k); k = addDays_(k, 1); } }
+  else if (s.dateTime) out.push(s.dateTime.slice(0, 10));
+  return out;
+}
+function newItem_() { return { id: Utilities.getUuid().slice(0, 8), jobId: '', type: 'install', start: '', area: '', crew: [], lead: '', leaveOff: '', tasks: '', measure: '', bring: '', notes: '' }; }
+function applyCalendar_(st, events, from, to) {
+  const keep = {}, have = {};
+  Object.keys(st.days).forEach(k => { if (k < from || k >= to) return; (st.days[k].items || []).forEach(it => { if (it.calId) have[it.calId] = it; }); });
+  events.forEach(ev => {
+    if (ev.colorId === '8') return;
+    const title = (ev.summary || '').trim(); if (!title) return;
+    eventDays_(ev).forEach(k => {
+      if (k < from || k >= to) return;
+      const cid = ev.id + '@' + k; let it = have[cid];
+      const j = matchJob_(st, title), type = COLOR_TYPE[ev.colorId] || 'other';
+      if (!it) { it = newItem_(); it.calId = cid; if (!st.days[k]) st.days[k] = { note: '', items: [] }; st.days[k].items.push(it); have[cid] = it; }
+      it.jobId = j ? j.id : ''; it.jobName = j ? '' : title; it.type = type; it.calTitle = title;
+      if (ev.start && ev.start.dateTime && !it.start) { const hm = ev.start.dateTime.slice(11, 16).split(':'); let h = +hm[0]; it.start = ((h + 11) % 12 + 1) + ':' + hm[1] + (h < 12 ? ' a.m.' : ' p.m.'); }
+      keep[cid] = 1;
+    });
+  });
+  Object.keys(st.days).forEach(k => {
+    if (k < from || k >= to) return;
+    st.days[k].items = (st.days[k].items || []).filter(it => !it.calId || keep[it.calId]);
+    if (!st.days[k].items.length && !st.days[k].note) delete st.days[k];
+  });
+}
+
+/* approved time off goes on the Ridgeway Schedule as a grey all-day AWAY event */
+function ymdDate_(k) { const p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function addAwayEvent_(x) {   // DEV: nothing goes on the real calendar
+  Logger.log('DEV: would add AWAY - ' + x.name + ' ' + x.from + ' to ' + x.to);
+  return 'dev-' + Utilities.getUuid();
+}
+function removeAwayEvent_(id) { Logger.log('DEV: would remove AWAY event ' + id); }
+function emailRequest_(x) {
+  const fmtD = k => Utilities.formatDate(ymdDate_(k), Session.getScriptTimeZone(), 'EEE MMM d');
+  const when = x.from === x.to ? fmtD(x.from) : fmtD(x.from) + ' – ' + fmtD(x.to);
+  MailApp.sendEmail({
+    to: NOTIFY_EMAIL,
+    name: 'Time Off Request Line',
+    subject: '[DEV] Time off request: ' + x.name + ' · ' + when,
+    htmlBody: '<p><b>' + x.name + '</b> has asked for time off.</p>' +
+      '<p><b>When:</b> ' + when + '<br><b>Reason:</b> ' + (x.note ? x.note.replace(/</g, '&lt;') : '—') + '</p>' +
+      '<p><a href="' + APP_URL + '#off">Open the Time Off tab</a> (tap the logo 5 times to unlock) to approve or decline.</p>'
+  });
+}
+function withLock_(fn) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+/** Run this once from the editor to grant calendar + Drive access and check everything works. */
+function testSetup() {
+  const st = boardWithCalendar_();
+  const n = Object.keys(st.days).reduce((a, k) => a + st.days[k].items.length, 0);
+  Logger.log('Calendar: ' + calendar_().getName() + ' · ' + n + ' site cards · ' + st.jobs.length + ' jobsites' + (st.calError ? ' · ERROR ' + st.calError : ''));
+}
+
+/** DEV: run once from the editor. Copies the live board data into the DEV data file so the screens look real.
+ *  It only READS the live file. Run it again any time you want a fresh copy. */
+function seedFromLive() {
+  const live = DriveApp.getFilesByName(LIVE_DATA_FILE_NAME);
+  if (!live.hasNext()) throw new Error('Can\'t find "' + LIVE_DATA_FILE_NAME + '" in this Drive');
+  const src = live.next(), dev = dataFile_();
+  if (dev.getId() === src.getId() || dev.getName() !== DATA_FILE_NAME) throw new Error('DEV data file is wrong (' + dev.getName() + ') - stopping');
+  dev.setContent(src.getBlob().getDataAsString());
+  Logger.log('DEV data file refreshed from live: ' + dev.getName());
+}
