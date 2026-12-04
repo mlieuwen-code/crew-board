@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Builds the DEV copy of the Crew Board into dev/ from the root index.html.
+"""Builds the DEV copy of the Crew Board into dev/.
+
+Source: dev-src/index.html if it exists (work in progress), otherwise the live root index.html.
+When a feature is approved, copy dev-src/index.html over the root index.html and go through
+the normal preview / "push it" steps.
 
     python3 make_dev.py
 
@@ -17,7 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 DEV = ROOT / "dev"
 
 # The DEV backend web app (Apps Script project "Crew Job Board DEV").
-# While this still starts with "__" the dev app shows "Not connected" and talks to nothing.
+# While this still starts with "__" the dev app runs in SAMPLE MODE: made-up data kept in the browser, no backend at all.
 DEV_API_URL = "__DEV_API_URL__"
 
 DEV_CACHE = "cbdev-v1"   # must NOT start with "crewboard-": the live app clears those caches
@@ -36,14 +40,19 @@ def swap(text, old, new, count=1, what=""):
 
 
 def build_index():
-    src = (ROOT / "index.html").read_text(encoding="utf-8")
+    wip = ROOT / "dev-src" / "index.html"
+    src = (wip if wip.exists() else ROOT / "index.html").read_text(encoding="utf-8")
     m = re.search(r'var API_URL="([^"]+)";', src)
     if not m:
         sys.exit("make_dev: can't find API_URL in index.html")
     live_url = m.group(1)
     live_id = live_url.split("/s/")[1].split("/")[0]
 
-    out = src.replace(m.group(0), 'var API_URL="%s";' % DEV_API_URL)
+    sample = DEV_API_URL.startswith("__")
+    out = src.replace(m.group(0), 'var API_URL="%s";' % ("https://dev.invalid/api" if sample else DEV_API_URL))
+    if sample:   # no dev backend yet: a pretend one that lives in the browser (made-up data)
+        fake = (ROOT / "dev-src" / "sample-backend.js").read_text(encoding="utf-8")
+        out = swap(out, '<style id="app-style">', "<script>\n" + fake + "</script>\n" + '<style id="app-style">', 1, "sample backend")
     # separate saved settings from the live app (same website, same phone)
     out = swap(out, '"cjb-', '"dev:cjb-', None, "storage keys")
     out = swap(out, "'cbSplashSeen'", "'dev:cbSplashSeen'", 2, "splash flag")
@@ -60,7 +69,7 @@ def build_index():
     out = swap(out, """</button><b>'+esc(f[0])+'</b><a class="btn sm ghost" """,
                """</button><b>'+esc(f[0])+' <span style="color:#E8590C">· REAL FORM</span></b><a class="btn sm ghost" """,
                1, "safety form warning")
-    out = swap(out, "</body></html>", BADGE + "</body></html>", 1, "badge")
+    out = swap(out, "</body></html>", (BADGE.replace("DEV · test data", "DEV · sample data") if sample else BADGE) + "</body></html>", 1, "badge")
 
     if live_id in out or '"cjb-' in out:
         sys.exit("make_dev: the live backend or live storage keys are still in the dev build - stopping")
@@ -173,4 +182,4 @@ function seedFromLive() {
 if __name__ == "__main__":
     DEV.mkdir(exist_ok=True)
     build_index(); build_sw(); build_manifest(); build_icons(); build_backend()
-    print("dev/ built ·", "NOT CONNECTED (no dev backend yet)" if DEV_API_URL.startswith("__") else DEV_API_URL)
+    print("dev/ built ·", "SAMPLE MODE (no dev backend yet, made-up data in the browser)" if DEV_API_URL.startswith("__") else DEV_API_URL)
