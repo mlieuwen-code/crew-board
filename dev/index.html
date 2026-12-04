@@ -655,7 +655,7 @@ function load(quiet){
     if(typingNote()&&loaded)return;
     if(loaded&&(saving||pendingSave||reorderDirty||localRev!==rev0)){render();return;}
     if(!modalEl.hidden&&loaded){render();return;}
-    state=res.state;base=clone(state);loaded=true;loadErr="";if(editing())loadOffList();
+    state=res.state;base=deep(state);loaded=true;loadErr="";if(editing())loadOffList();
     try{localStorage.setItem("dev:cjb-cache",JSON.stringify(state));}catch(e){}
     render();
   }).catch(function(e){loading=false;loadErr=navigator.onLine===false?"offline":"error";render();});
@@ -666,7 +666,7 @@ function post(body){
 }
 /* ---- merge before saving: keep changes made elsewhere (another phone, Claude) since this copy was loaded ---- */
 var base=null;
-function clone(o){return o==null?o:JSON.parse(JSON.stringify(o));}
+function deep(o){return o==null?o:JSON.parse(JSON.stringify(o));}
 function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
 function hasIds(a){return Array.isArray(a)&&a.every(function(x){return x&&typeof x==="object"&&x.id!=null;});}
 function ids(a){return (a||[]).map(function(x){return x.id;});}
@@ -700,16 +700,17 @@ function latestMerged(){
 }
 function adopt(m){if(m!==state&&!same(m,state))state=m;}
 var saving=false,pendingSave=null,localRev=0;
-function saveNext(){if(pendingSave){var pm=pendingSave;pendingSave=null;save(pm===true?undefined:pm);}}
+function saveNext(){if(pendingNote){var pn=pendingNote;pendingNote=null;noteSave(pn,true);return;}if(pendingSave){var pm=pendingSave;pendingSave=null;save(pm===true?undefined:pm);}}
 function save(msg){
   localRev++;state.updatedAt=Date.now();render();
   try{localStorage.setItem("dev:cjb-cache",JSON.stringify(state));}catch(e){}
   if(!apiReady()){toast("Not connected yet");return;}
   if(saving){pendingSave=msg||true;return;}
   saving=true;toast("Saving…");var pin0=pin;
-  latestMerged().then(function(m){adopt(m);return post({action:"save",pin:pin0,state:state});}).then(function(res){
+  var sent=null;
+  latestMerged().then(function(m){adopt(m);sent=deep(state);return post({action:"save",pin:pin0,state:state});}).then(function(res){
     saving=false;setTimeout(saveNext,0);
-    if(res&&res.ok){state.updatedAt=res.updatedAt;base=clone(state);try{localStorage.setItem("dev:cjb-cache",JSON.stringify(state));}catch(e){}toast(msg||"Saved — the crew can see it");render();}
+    if(res&&res.ok){state.updatedAt=res.updatedAt;sent.updatedAt=res.updatedAt;base=sent;try{localStorage.setItem("dev:cjb-cache",JSON.stringify(state));}catch(e){}toast(msg||"Saved — the crew can see it");render();}
     else if(res&&res.error==="locked"){toast("PIN locked for a few minutes (too many wrong tries) — not saved");}
     else if(res&&res.error==="wrong pin"){pin="";try{localStorage.removeItem("dev:cjb-pin");}catch(e){}editMode=false;render();toast("PIN changed — enter it again");}
     else toast("Couldn't save — try again");
@@ -722,7 +723,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.03-2-dev";
+var APP_VERSION="2026.12.03-3-dev";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -990,7 +991,7 @@ function siteCard(it,i,n){
   h+=sec("s-do","To do today",lines(it.tasks));
   h+=sec("s-ms","Measure",lines(it.measure));
   h+=sec("s-br","Bring / load",lines(it.bring));
-  if(editing())h+='<div class="sec s-nt s-nted"><h3>Notes &amp; instructions for the crew</h3><textarea class="inote" data-inote="'+i+'" placeholder="Type instructions, details, who to see on site…">'+esc(it.notes||"")+'</textarea><div class="noterow"><div class="inote-st" data-inst="'+i+'"></div><button class="btn sm ghost" data-a="noteNext" data-i="'+i+'">Copy note to next '+esc(j.name)+' day →</button></div></div>';
+  if(editing())h+='<div class="sec s-nt s-nted"><h3>Notes &amp; instructions for the crew</h3><textarea class="inote" data-inote="'+i+'" data-iday="'+cur+'" data-iid="'+esc(it.id||"")+'" placeholder="Type instructions, details, who to see on site…">'+esc(it.notes||"")+'</textarea><div class="noterow"><div class="inote-st" data-inst="'+i+'"></div><button class="btn sm ghost" data-a="noteNext" data-i="'+i+'">Copy note to next '+esc(j.name)+' day →</button></div></div>';
   else if(it.notes&&it.notes.trim())h+='<div class="sec s-nt"><h3>Notes &amp; instructions</h3>'+phoneLinks(it.notes)+'</div>';
   if(editing()){
     h+='<div class="sfoot"><button class="btn sm pri" data-a="editItem" data-i="'+i+'">Edit</button><button class="btn sm" data-a="repeatItem" data-i="'+i+'">Repeat next day</button>'+(i>0?'<button class="btn sm" data-a="up" data-i="'+i+'">↑</button>':'')+(i<n-1?'<button class="btn sm" data-a="down" data-i="'+i+'">↓</button>':'')+'<button class="btn sm danger" data-a="delItem" data-i="'+i+'">Remove</button></div>';
@@ -1150,7 +1151,7 @@ function offSet(id,s,btn){
 }
 
 /* ---------- modals ---------- */
-function openModal(html){modalEl.innerHTML='<div class="box2">'+html+'</div>';modalEl.hidden=false;}
+function openModal(html){modalEl.innerHTML='<div class="box2">'+html+'</div>';modalEl.hidden=false;modalEl.scrollTop=0;}
 function closeModal(){modalEl.hidden=true;modalEl.innerHTML="";}
 var draft=null,draftIdx=-1,draftDay=null;
 function itemForm(){
@@ -1417,14 +1418,18 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&formEl&&!fo
 
 /* inline notes on site cards (manager): saves when you tap away, or after 2 s of no typing */
 var noteTimer=null;
-function noteSave(el){
-  var i=+el.getAttribute("data-inote"),d=state.days[cur];if(!d||!d.items[i])return;
-  if((d.items[i].notes||"")===el.value)return;
-  d.items[i].notes=el.value;
-  var st=document.querySelector('[data-inst="'+i+'"]');if(st)st.textContent="Saving…";
+var pendingNote=null;
+function noteSave(el,again){
+  var dk=el.getAttribute("data-iday")||cur,iid=el.getAttribute("data-iid"),d=state.days[dk];if(!d)return;
+  var it=null,i=-1;d.items.forEach(function(x,k){if(x.id===iid){it=x;i=k;}});if(!it){i=+el.getAttribute("data-inote");it=d.items[i];}if(!it)return;
+  if(!again&&(it.notes||"")===el.value)return;
+  it.notes=el.value;localRev++;
+  var stEl=function(){return document.querySelector('[data-iid="'+iid+'"]')&&document.querySelector('[data-inst="'+i+'"]');};
+  var st=stEl();if(st)st.textContent="Saving…";
   state.updatedAt=Date.now();try{localStorage.setItem("dev:cjb-cache",JSON.stringify(state));}catch(e){}
-  saving=true;
-  latestMerged().then(function(m){adopt(m);return post({action:"save",pin:pin,state:state});}).then(function(r){saving=false;var s2=document.querySelector('[data-inst="'+i+'"]');if(s2)s2.textContent=(r&&r.ok)?"✓ Saved — crew can see it":"Couldn't save — tap away to try again";if(r&&r.ok){state.updatedAt=r.updatedAt;base=clone(state);}}).catch(function(){saving=false;var s2=document.querySelector('[data-inst="'+i+'"]');if(s2)s2.textContent="No signal — will try again when you tap away";d.items[i].notes=(d.items[i].notes||"")+"";});
+  if(saving){pendingNote=el;return;}
+  saving=true;var sent=null;
+  latestMerged().then(function(m){adopt(m);sent=deep(state);return post({action:"save",pin:pin,state:state});}).then(function(r){saving=false;var s2=stEl();if(s2)s2.textContent=(r&&r.ok)?"✓ Saved — crew can see it":"Couldn't save — tap away to try again";if(r&&r.ok){state.updatedAt=r.updatedAt;sent.updatedAt=r.updatedAt;base=sent;}setTimeout(saveNext,0);}).catch(function(){saving=false;var s2=stEl();if(s2)s2.textContent="No signal — will try again when you tap away";setTimeout(saveNext,0);});
 }
 document.addEventListener("input",function(e){if(e.target.classList&&e.target.classList.contains("inote")){var el=e.target;var st=document.querySelector('[data-inst="'+el.getAttribute("data-inote")+'"]');if(st)st.textContent="…";clearTimeout(noteTimer);noteTimer=setTimeout(function(){noteSave(el);},2000);}});
 document.addEventListener("focusout",function(e){if(e.target.classList&&e.target.classList.contains("inote")){clearTimeout(noteTimer);noteSave(e.target);}});
