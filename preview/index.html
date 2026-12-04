@@ -446,6 +446,10 @@ html[data-theme=xmas] .top .brand::after{content:"🎄";font-size:26px;line-heig
     <div aria-hidden="true" style="position: relative; width: 46%; height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden"><div class="s-bar" style="height: 100%; background: linear-gradient(90deg, #2392C9, #BFE3F7); transform-origin: left"></div></div>
   </div>
 </div>
+<script>window.CB_SPLASH_HTML=(document.getElementById('cb-splash')||{}).outerHTML||'';
+/* replay the splash (used right after a phone unlocks with the crew code) */
+function playSplash(){if(!window.CB_SPLASH_HTML||document.getElementById('cb-splash'))return;var w=document.createElement('div');w.innerHTML=window.CB_SPLASH_HTML;var el=w.firstChild;document.body.appendChild(el);var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;function done(){if(!el)return;el.classList.add('cb-gone');var e=el;el=null;setTimeout(function(){e.remove();},400);}el.addEventListener('click',done);setTimeout(done,reduce?900:2700);}
+</script>
 <script>
 /* Crew Board splash: plays once per app launch (~2.8 s), tap to skip */
 (function(){
@@ -542,7 +546,7 @@ function load(quiet){
     loading=false;
     if(res&&res.error==="code"){needCode();return;}
     if(!res||!res.ok)throw new Error(res&&res.error||"error");
-    if(codeTry){codeTry=false;toast("You're in");}
+    if(codeTry){codeTry=false;playSplash();}
     if(typingNote()&&loaded)return;
     if(loaded&&(saving||pendingSave||reorderDirty||localRev!==rev0)){render();return;}
     if(!modalEl.hidden&&loaded){render();return;}
