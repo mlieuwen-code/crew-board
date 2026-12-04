@@ -563,16 +563,18 @@ function post(body){
 var base=null;
 function deep(o){return o==null?o:JSON.parse(JSON.stringify(o));}
 function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
-function hasIds(a){return Array.isArray(a)&&a.every(function(x){return x&&typeof x==="object"&&x.id!=null;});}
-function ids(a){return (a||[]).map(function(x){return x.id;});}
+/* list items are matched by id; calendar cards by their calendar event (the server gives a calendar card a new id each time until it's been saved once) */
+function mk(x){return x.calId?"c:"+x.calId:x.id;}
+function hasIds(a){return Array.isArray(a)&&a.every(function(x){return x&&typeof x==="object"&&(x.id!=null||x.calId);});}
+function ids(a){return (a||[]).map(mk);}
 function m3(b,l,r){
   if(same(l,b))return r;if(same(r,b)||same(l,r))return l;
   if(Array.isArray(l)&&Array.isArray(r)){
     if(!(hasIds(l)&&hasIds(r)&&(b==null||hasIds(b))))return l;
-    var B={},L={},R={};(b||[]).forEach(function(x){B[x.id]=x;});l.forEach(function(x){L[x.id]=x;});r.forEach(function(x){R[x.id]=x;});
+    var B={},L={},R={};(b||[]).forEach(function(x){B[mk(x)]=x;});l.forEach(function(x){L[mk(x)]=x;});r.forEach(function(x){R[mk(x)]=x;});
     var order=same(ids(l),ids(b))?ids(r).concat(ids(l)):ids(l).concat(ids(r)),seen={},out=[];
     order.forEach(function(id){if(seen[id])return;seen[id]=1;var inB=id in B,inL=id in L,inR=id in R;
-      if(inL&&inR)out.push(m3(B[id],L[id],R[id]));
+      if(inL&&inR){var mm=m3(B[id],L[id],R[id]);if(mm&&typeof mm==="object"&&L[id].id!=null)mm.id=L[id].id;out.push(mm);}
       else if(inL){if(!(inB&&same(L[id],B[id])))out.push(L[id]);}
       else if(inR&&!inB)out.push(R[id]);});
     return out;
@@ -618,7 +620,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.03-3";
+var APP_VERSION="2026.12.03-4";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
