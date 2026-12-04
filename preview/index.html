@@ -177,6 +177,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .brand{gap:16px}
 .brand>div:last-child{border-left:2px solid rgba(255,255,255,.18);padding-left:16px}
 .top .brand b{font-family:'Lexend Exa',var(--font);font-weight:800;text-transform:uppercase;font-size:20px;letter-spacing:.01em;margin-top:4px;background:linear-gradient(180deg,#F2F6FA 15%,#9FB6D3 95%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding-bottom:2px}
+.codebox{max-width:360px;margin:24px auto;text-align:center}.codein{width:100%;font-size:22px;text-align:center;letter-spacing:.08em;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--field,#fff);color:var(--ink)}
 .wx{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 16px;margin:-4px 0 16px;font-size:15px;color:var(--ink)}
 .wx .wxl{flex-basis:100%;font-size:13px;font-weight:500;color:var(--muted);opacity:.85;margin-bottom:-8px}.wx .wxi{font-size:26px;line-height:1}.wx b{font-weight:600}.wx .wxt{font-size:20px;font-weight:600}.wx .wxm{color:var(--muted)}.wx .wxw{color:#B54708;font-weight:600}
 .wxs{font-size:13px;color:var(--muted);padding:0 8px;margin-top:-4px}.wxs b{color:var(--ink);font-weight:600}
@@ -430,6 +431,15 @@ var state={crew:[],jobs:[],days:{},weeks:{}};
 try{var cached=localStorage.getItem("cjb-cache");if(cached)state=JSON.parse(cached);}catch(e){}
 var loaded=false,loading=false,loadErr="",pin="";
 try{pin=localStorage.getItem("cjb-pin")||"";}catch(e){}
+/* crew code: needed to see the board. Entered once per phone, or saved from a link ending in ?code=XXXX */
+var code="",codeTry=false;try{code=localStorage.getItem("cjb-code")||"";}catch(e){}
+(function(){var m=location.search.match(/[?&]code=([^&#]+)/)||location.hash.match(/code=([^&]+)/);if(m){code=decodeURIComponent(m[1]).trim();try{localStorage.setItem("cjb-code",code);}catch(e){}try{history.replaceState(null,"",location.pathname);}catch(e){}}})();
+function cq(){return "&code="+encodeURIComponent(code);}
+function needCode(){loadErr="code";loaded=false;state={crew:[],jobs:[],days:{},weeks:{}};base=null;try{localStorage.removeItem("cjb-cache");}catch(e){}
+  if(codeTry){codeTry=false;toast("That code didn't work");}
+  /* manager phone: fetch the crew code with the saved PIN */
+  if(pin&&!needCode.tried){needCode.tried=true;post({action:"checkPin",pin:pin}).then(function(r){if(r&&r.ok&&r.crewCode){code=r.crewCode;try{localStorage.setItem("cjb-code",code);}catch(e){}load();}}).catch(function(){});}
+  render();}
 if(!state.crew)state.crew=[];if(!state.jobs)state.jobs=[];if(!state.days)state.days={};if(!state.weeks)state.weeks={};
 var root=document.getElementById("root"),modalEl=document.getElementById("modal");
 
@@ -478,9 +488,11 @@ function apiReady(){return API_URL&&API_URL.indexOf("__")!==0;}
 function load(quiet){
   if(!apiReady()){loadErr="setup";render();return;}
   if(loading)return;loading=true;if(!quiet)render();var rev0=localRev;
-  fetch(API_URL+"?action=board&t="+Date.now()).then(function(r){return r.json();}).then(function(res){
+  fetch(API_URL+"?action=board"+cq()+"&t="+Date.now()).then(function(r){return r.json();}).then(function(res){
     loading=false;
+    if(res&&res.error==="code"){needCode();return;}
     if(!res||!res.ok)throw new Error(res&&res.error||"error");
+    if(codeTry){codeTry=false;toast("You're in");}
     if(typingNote()&&loaded)return;
     if(loaded&&(saving||pendingSave||reorderDirty||localRev!==rev0)){render();return;}
     if(!modalEl.hidden&&loaded){render();return;}
@@ -490,6 +502,7 @@ function load(quiet){
   }).catch(function(e){loading=false;loadErr=navigator.onLine===false?"offline":"error";render();});
 }
 function post(body){
+  if(body.code==null)body.code=code;
   return fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(function(r){return r.json();});
 }
 /* ---- merge before saving: keep changes made elsewhere (another phone, Claude) since this copy was loaded ---- */
@@ -519,7 +532,7 @@ function m3(b,l,r){
 }
 function latestMerged(){
   if(!base)return Promise.resolve(state);
-  return fetch(API_URL+"?action=board&t="+Date.now()).then(function(r){return r.json();}).then(function(res){
+  return fetch(API_URL+"?action=board"+cq()+"&t="+Date.now()).then(function(r){return r.json();}).then(function(res){
     if(!res||!res.ok||!res.state)return state;
     var m=m3(base,state,res.state);
     ["calAway","calError","calSync","timeOff"].forEach(function(k){if(k in res.state)m[k]=res.state[k];});
@@ -538,6 +551,7 @@ function save(msg){
   latestMerged().then(function(m){adopt(m);return post({action:"save",pin:pin0,state:state});}).then(function(res){
     saving=false;setTimeout(saveNext,0);
     if(res&&res.ok){state.updatedAt=res.updatedAt;base=clone(state);try{localStorage.setItem("cjb-cache",JSON.stringify(state));}catch(e){}toast(msg||"Saved — the crew can see it");render();}
+    else if(res&&res.error==="locked"){toast("PIN locked for a few minutes (too many wrong tries) — not saved");}
     else if(res&&res.error==="wrong pin"){pin="";try{localStorage.removeItem("cjb-pin");}catch(e){}editMode=false;render();toast("PIN changed — enter it again");}
     else toast("Couldn't save — try again");
   }).catch(function(){saving=false;toast("Couldn't save — check your signal and try again");setTimeout(saveNext,0);});
@@ -549,7 +563,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.01-2";
+var APP_VERSION="2026.12.03-1";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -582,6 +596,12 @@ function render(){
   h+='<button class="btn ghost" data-a="refresh" aria-label="Refresh">'+(loading?'…':'↻')+'</button>';
   if(pin){h+='<button class="btn '+(editing()?'org':'ghost')+'" data-a="toggleEdit">'+(editing()?'✓<span class="dtx"> Done</span>':'✎ Edit')+'</button>';if(editing())h+='<button class="btn ghost" data-a="lock" aria-label="Lock">🔒</button>';}
   h+='</div>';
+  if(loadErr==="code"){
+    h+='</div><div class="empty codebox"><div style="font-size:40px;line-height:1">🔒</div><h2 style="margin:8px 0 4px">Enter the crew code</h2><p style="margin:0 0 16px">Ask Matt for the code. You only need to do this once on this phone.</p>'+
+      '<input id="code-in" class="codein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Crew code" value=""><button class="btn pri" data-a="enterCode" style="margin-top:12px;width:100%">'+(loading?'Checking…':'Unlock')+'</button></div>';
+    h+='<div class="foot"><div class="updrow"><button class="btn sm" data-a="theme">🎨 Theme</button><span>App version '+APP_VERSION+'</span></div></div>';
+    root.innerHTML=h;var ci=document.getElementById("code-in");if(ci)ci.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var b=document.querySelector('[data-a="enterCode"]');if(b)b.click();}});return;
+  }
   h+='<div class="tabs">'+tab("day","Day")+tab("week","Week")+tab("jobs","Jobsites")+tab("off","Time Off"+(editing()&&offCount()?' <span class="badge">'+offCount()+'</span>':''))+tab("forms","Safety")+(editing()?tab("crew","Crew"):"")+'</div></div>';
   if(loadErr==="setup")h+='<div class="editbar"><span>Not connected to the calendar yet — paste the Apps Script web app URL into API_URL.</span></div>';
   else if(loadErr==="offline")h+='<div class="editbar"><span>No signal — showing the last copy saved on this phone.</span></div>';
@@ -1090,6 +1110,7 @@ document.addEventListener("click",function(e){
   case "offSet":offSet(b.getAttribute("data-id"),b.getAttribute("data-s"),b);break;
   case "toggleEdit":if(reorder)endReorder();if(editing()){editMode=false;}else if(!pin){askPin();break;}else{editMode=true;}try{localStorage.setItem("cjb-edit",editMode?"1":"0");}catch(x){}render();break;
   case "refresh":load();break;
+  case "enterCode":var cv=(document.getElementById("code-in")||{}).value;cv=String(cv||"").trim();if(!cv){toast("Type the code first");return;}code=cv;try{localStorage.setItem("cjb-code",cv);}catch(x){}codeTry=true;load();break;
   case "noteNext":(function(){
     var ta=document.querySelector('[data-inote="'+i+'"]'),src=day(cur).items[i];if(!src)return;
     if(ta)src.notes=ta.value;
@@ -1104,7 +1125,7 @@ document.addEventListener("click",function(e){
     save("Note copied to "+longDate(hk));
   })();break;
   case "lock":if(reorder)endReorder();pin="";editMode=false;try{localStorage.removeItem("cjb-pin");localStorage.setItem("cjb-edit","0");}catch(x){}render();toast("Locked — tap the logo 5 times to unlock");break;
-  case "checkPin":var pv=document.getElementById("pin-in").value.trim();if(!pv)return;b.textContent="Checking…";post({action:"checkPin",pin:pv}).then(function(r){if(r&&r.ok){pin=pv;try{localStorage.setItem("cjb-pin",pv);}catch(x){}editMode=true;try{localStorage.setItem("cjb-edit","1");}catch(x){}closeModal();render();loadOffList();toast("Unlocked on this device");}else{b.textContent="Unlock";toast("Wrong PIN");}}).catch(function(){b.textContent="Unlock";toast("Couldn't check — no signal?");});break;
+  case "checkPin":var pv=document.getElementById("pin-in").value.trim();if(!pv)return;b.textContent="Checking…";post({action:"checkPin",pin:pv}).then(function(r){if(r&&r.ok){pin=pv;try{localStorage.setItem("cjb-pin",pv);}catch(x){}if(r.crewCode){code=r.crewCode;try{localStorage.setItem("cjb-code",code);}catch(x){}if(loadErr==="code")load();}editMode=true;try{localStorage.setItem("cjb-edit","1");}catch(x){}closeModal();render();loadOffList();toast("Unlocked on this device");}else{b.textContent="Unlock";toast(r&&r.error==="locked"?"Too many wrong tries — PIN locked for 15 minutes":"Wrong PIN");}}).catch(function(){b.textContent="Unlock";toast("Couldn't check — no signal?");});break;
   case "prevDay":go("day",addWorkdays(cur,-1));break;
   case "nextDay":go("day",addWorkdays(cur,1));break;
   case "toToday":go("day",todayKey());break;
