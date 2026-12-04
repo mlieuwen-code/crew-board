@@ -202,6 +202,26 @@ a{color:var(--deep)}
 .mytodo{margin:0 0 16px;border-radius:22px;background:var(--card);padding:8px 0 4px;border-left:8px solid var(--orange)}
 .mytodo .sec{margin-bottom:8px}
 .mytodo li .x{float:right;border:0;background:none;color:var(--bad);font-weight:700;font-size:15px;padding:2px 6px}
+.mc{background:var(--card);border-radius:22px;margin-bottom:16px;padding:16px 16px 12px;border-top:8px solid var(--tc)}
+.mc h2{margin:0;font-size:26px;line-height:1.15;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.mc h2 span{font-size:18px;color:var(--muted);white-space:nowrap;font-weight:700}
+.mc .sub{color:var(--muted);font-weight:600;font-size:16px;margin:4px 0 14px}
+.mc .mygo{padding:0;margin-bottom:14px}
+.mc .lo{background:var(--lobg,#FFE8A3);color:var(--loink,#7A4A00);border-radius:12px;padding:10px 12px;font-weight:700;margin-bottom:12px}
+.mc ul{list-style:none;margin:0;padding:0}
+.mc li{padding:10px 0 10px 36px;position:relative;font-size:19px;font-weight:600;border-top:1px solid var(--line)}
+.mc li:first-child{border-top:0}
+.mc li i{position:absolute;left:2px;top:10px;font-style:normal;width:26px;text-align:center}
+.mc .nt{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-weight:500;white-space:pre-wrap}
+.mc details{margin-top:8px;border-top:1px solid var(--line)}
+.mc summary{font-weight:700;color:var(--muted);padding:12px 0 4px;font-size:16px;cursor:pointer}
+.mc details p{margin:6px 0;font-weight:500}
+.mc details p b{font-weight:700}
+.mc.todo{border-top-color:var(--orange)}
+.mc.todo h2{font-size:20px;margin-bottom:6px}
+.mc li .x{float:right;border:0;background:none;color:var(--bad);font-weight:700;font-size:15px;padding:2px 6px}
+.mywx{color:var(--muted);font-weight:600;text-align:center;margin:-4px 0 14px}
+.mywx .wxs{display:inline}
 .whobox{background:var(--card);border-radius:22px;padding:24px 16px;text-align:center;margin-bottom:16px}
 .whobox h2{margin:0 0 4px}.whobox p{margin:0 0 16px;color:var(--muted);font-weight:500}
 .whobox .picks{justify-content:center}
@@ -874,6 +894,30 @@ function dayNav(title,sub){
   if(cur!==todayKey())h+='<button class="btn sm" data-a="toToday">'+dayWord(todayKey())+'</button>';
   return h;
 }
+function myCard(it,i,id){
+  var j=itemJob(it)||{name:it.jobName||"Site",address:""},t=typeOf(it.type),asOther=pin&&asWho;
+  var mates=(it.crew||[]).filter(function(c){return c!==id;}).map(crewName);
+  var sub=[t.n];if(it.area)sub.push(esc(it.area));if(mates.length)sub.push('with '+esc(mates.join(", ")));
+  var h='<div class="mc" style="--tc:'+t.c+'"><h2>'+esc(j.name)+(it.start?'<span>'+esc(it.start)+'</span>':'')+'</h2><div class="sub">'+sub.join(" · ")+'</div>';
+  var tel=String(j.contact||"").match(/(\+?1[\s.-]?)?\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})/);
+  if(j.address||tel)h+='<div class="mygo">'+(j.address?'<a href="https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(j.address)+'" target="_blank" rel="noopener">📍 Directions</a>':'')+(tel?'<a class="call" href="tel:+1'+tel[2]+tel[3]+tel[4]+'">📞 Call site</a>':'')+'</div>';
+  var lo=lines(it.leaveOff);if(lo.length)h+='<div class="lo">⛔ Leave off: '+lo.map(function(x){return esc(splitTag(x).t);}).join(" · ")+'</div>';
+  var rows=[],others=[];
+  [["tasks","☐"],["measure","📏"],["bring","🧰"]].forEach(function(g){lines(it[g[0]]).forEach(function(x){var p=splitTag(x);
+    if(p.who.length&&p.who.indexOf(id)<0)others.push(esc(p.t)+' <b>('+esc(p.who.map(crewName).join(", "))+')</b>');
+    else rows.push('<li><i>'+g[1]+'</i>'+phoneLinks(p.t)+'</li>');});});
+  if(rows.length)h+='<ul>'+rows.join("")+'</ul>';
+  if(it.notes&&it.notes.trim())h+='<div class="nt">'+phoneLinks(it.notes)+'</div>';
+  var more='';
+  if(j.address)more+='<p>'+esc(j.address)+'</p>';
+  if(j.contact)more+='<p>Site contact: '+phoneLinks(j.contact)+'</p>';
+  if(j.access)more+='<p>'+esc(j.access)+'</p>';
+  if(others.length)more+='<p>Others on site:<br>'+others.join("<br>")+'</p>';
+  more+=punchBlock(j);
+  if(more)h+='<details><summary>More about this site</summary>'+more+'</details>';
+  if(editing())h+='<div style="margin-top:10px"><button class="btn sm pri" data-a="editItem" data-i="'+i+'">Edit this card</button></div>';
+  return h+'</div>';
+}
 function whoPicker(){
   var h='<div class="whobox"><div style="font-size:40px;line-height:1">👷</div><h2>Who are you?</h2><p>Pick your name once and this phone shows your own plan for the day.</p><div class="picks">';
   state.crew.forEach(function(c){h+='<button class="pick" data-a="iAm" data-id="'+c.id+'">'+esc(c.name)+'</button>';});
@@ -886,14 +930,13 @@ function renderMe(){
   var me=crewById(id),d=day(cur),mine=[];
   d.items.forEach(function(it,i){if(it.crew&&it.crew.indexOf(id)>-1)mine.push(i);});
   var todos=todosOn(cur,id);
-  h+=dayNav(pin&&asWho?esc(me.name)+"’s Day":"My Day",(cur===realToday()?"Today · ":cur===addDays(realToday(),1)?"Tomorrow · ":"")+longDate(cur)+' · '+mine.length+' site'+(mine.length===1?'':'s')+(todos.length?' · '+todos.length+' to-do'+(todos.length===1?'':'s'):''))+'</div>';
+  h+=dayNav(pin&&asWho?esc(me.name)+"’s Day":"My Day",(cur===realToday()?"Today · ":cur===addDays(realToday(),1)?"Tomorrow · ":"")+longDate(cur))+'</div>';
   if(pin){h+='<div class="editbar"><span>Looking at</span><select id="asWho" style="flex:1;min-width:140px;min-height:40px;border-radius:11px;border:2px solid var(--line);padding:0 8px;font:inherit;font-weight:700">'+state.crew.map(function(c){return '<option value="'+c.id+'"'+(c.id===id?' selected':'')+'>'+esc(c.name)+'</option>';}).join("")+'</select>'+(editing()?'<button class="btn sm pri" data-a="addTodo">+ To-do for '+esc(me.name.split(/\s+/)[0])+'</button>':'')+'</div>';}
-  h+=wxLine(cur);
-  h+=awayBanner(cur);
+  var wxs=wxShort(cur);if(wxs)h+='<div class="mywx">'+wxs+'</div>';
   if(d.note)h+='<div class="daynote">'+esc(d.note)+'</div>';
-  if(todos.length){h+='<div class="mytodo"><div class="sec s-do"><h3>Just for '+(pin&&asWho?esc(me.name):'you')+'</h3><ul>'+todos.map(function(t){return '<li>'+(editing()?'<button class="x" data-a="delTodo" data-id="'+t.id+'">Remove</button>':'')+phoneLinks(t.text)+'</li>';}).join("")+'</ul></div></div>';}
+  if(todos.length){h+='<div class="mc todo"><h2>Just for '+(pin&&asWho?esc(me.name):'you')+'</h2><ul>'+todos.map(function(t){return '<li><i>☐</i>'+(editing()?'<button class="x" data-a="delTodo" data-id="'+t.id+'">Remove</button>':'')+phoneLinks(t.text)+'</li>';}).join("")+'</ul></div>';}
   if(!mine.length){h+='<div class="empty">'+(todos.length?'No jobsites assigned to '+(pin&&asWho?esc(me.name):'you')+' for '+longDate(cur)+'.':'Nothing assigned to '+(pin&&asWho?esc(me.name):'you')+' for '+longDate(cur)+' yet.')+'<br><button class="btn sm" data-a="go" data-v="day" style="margin-top:12px">See the whole board</button></div>';}
-  else{h+='<div class="sites">';mine.forEach(function(i){h+=siteCard(d.items[i],i,d.items.length);});h+='</div>';
+  else{mine.forEach(function(i){h+=myCard(d.items[i],i,id);});
     if(d.items.length>mine.length)h+='<div style="text-align:center;margin:4px 0 16px"><button class="btn sm" data-a="go" data-v="day">See the whole board ('+d.items.length+' jobs)</button></div>';}
   if(!pin)h+='<div class="updrow"><span>This phone: <b>'+esc(me.name)+'</b></span><button class="btn sm" data-a="notMe">Not you?</button></div>';
   return h;
@@ -940,7 +983,7 @@ function siteCard(it,i,n){
   if(j.address||j.contact){
     h+='<div class="addr"><div class="a">'+(j.address?esc(j.address):'<span style="color:var(--muted)">No address saved</span>')+(j.contact?'<small>Site contact: '+phoneLinks(j.contact)+'</small>':'')+(j.access?'<small>'+esc(j.access)+'</small>':'')+'</div>'+(j.address?'<a class="map" href="'+mapUrl(j.address)+'" target="_blank" rel="noopener">Map ↗</a>':'')+'</div>';
   }
-  if(view==="me"&&!editing()){var tel=String(j.contact||"").match(/(\+?1[\s.-]?)?\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})/);
+  if(false){var tel=String(j.contact||"").match(/(\+?1[\s.-]?)?\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})/);
     if(j.address||tel)h+='<div class="mygo">'+(j.address?'<a href="https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(j.address)+'" target="_blank" rel="noopener">📍 Directions</a>':'')+(tel?'<a class="call" href="tel:+1'+tel[2]+tel[3]+tel[4]+'">📞 Call site contact</a>':'')+'</div>';}
   h+=punchBlock(j);
   h+=sec("s-lo","Leave off — site access",lines(it.leaveOff));
