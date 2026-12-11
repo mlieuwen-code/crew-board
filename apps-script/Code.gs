@@ -186,8 +186,8 @@ function weldedList_() {
   const store = coverStore_(), keep = {}; let read = 0, more = 0, dirty = false;
   out.forEach(x => {
     const c = store[x.id];
-    if (c && c.u === x.updated) x.cover = c.cover;
-    else if (read < COVER_PER_CALL) { try { x.cover = readCover_(x.f); } catch (err) { x.cover = { error: String(err && err.message || err) }; } store[x.id] = { u: x.updated, cover: x.cover }; read++; dirty = true; }
+    if (c && c.u === x.updated && c.v === 2) x.cover = c.cover;
+    else if (read < COVER_PER_CALL) { try { x.cover = readCover_(x.f); } catch (err) { x.cover = { error: String(err && err.message || err) }; } store[x.id] = { u: x.updated, v: 2, cover: x.cover }; read++; dirty = true; }
     else more++;
     keep[x.id] = 1; delete x.f;
   });
@@ -209,11 +209,15 @@ function readCover_(file) {
   const parts = Utilities.unzip(file.getBlob().setContentType('application/zip')), byName = {};
   parts.forEach(b => { byName[b.getName()] = b; });
   const txt = n => byName[n] ? byName[n].getDataAsString('UTF-8') : '';
-  const wb = txt('xl/workbook.xml'), m = wb.match(/<sheet\b[^>]*name="COVER"[^>]*r:id="([^"]+)"/) || wb.match(/<sheet\b[^>]*r:id="([^"]+)"[^>]*name="COVER"/);
-  if (!m) throw new Error('no COVER tab');
-  const rel = txt('xl/_rels/workbook.xml.rels'), t = (rel.match(new RegExp('Id="' + m[1] + '"[^>]*Target="([^"]+)"')) || rel.match(new RegExp('Target="([^"]+)"[^>]*Id="' + m[1] + '"')) || [])[1];
-  if (!t) throw new Error('COVER tab not found');
-  const path = t.indexOf('/') === 0 ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+  const wb = txt('xl/workbook.xml'), rel = txt('xl/_rels/workbook.xml.rels');
+  const sheetPath = nm => {
+    const m = wb.match(new RegExp('<sheet\\b[^>]*name="' + nm + '"[^>]*r:id="([^"]+)"')) || wb.match(new RegExp('<sheet\\b[^>]*r:id="([^"]+)"[^>]*name="' + nm + '"'));
+    if (!m) return '';
+    const t = (rel.match(new RegExp('Id="' + m[1] + '"[^>]*Target="([^"]+)"')) || rel.match(new RegExp('Target="([^"]+)"[^>]*Id="' + m[1] + '"')) || [])[1];
+    return t ? (t.indexOf('/') === 0 ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '')) : '';
+  };
+  const path = sheetPath('COVER');
+  if (!path) throw new Error('no COVER tab');
   const ss = [], sst = txt('xl/sharedStrings.xml');
   (sst.match(/<si>[\s\S]*?<\/si>/g) || []).forEach(si => { ss.push((si.match(/<t[^>]*>[\s\S]*?<\/t>/g) || []).map(x => x.replace(/<[^>]+>/g, '')).join('')); });
   const un = v => String(v).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
@@ -232,8 +236,11 @@ function readCover_(file) {
     (rows[row - 1] = rows[row - 1] || [])[col] = val;
   });
   const grid = rows.map(r => r ? Array.from({ length: 5 }, (_, i) => r[i] == null ? '' : r[i]) : null);
+  // total rails = rail tags typed on the INPUT tab (rows 20–119, column A)
+  let rails = 0; const ip = sheetPath('INPUT'), ix = ip ? txt(ip) : '';
+  (ix.match(/<c\b[^>]*?\br="A(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => { const r = +(c.match(/\br="A(\d+)"/) || [])[1]; if (r >= 20 && r <= 119 && /<v>[\s\S]*?\S[\s\S]*?<\/v>|<t[^>]*>\s*\S/.test(c)) rails++; });
   const lab = (l) => { for (let r = 0; r < grid.length; r++) if (grid[r]) for (let c = 0; c < 4; c++) if (String(grid[r][c]).toLowerCase() === l) return grid[r][c + 1]; return ''; };
-  return { colour: String(lab('colour') || ''), job: String(lab('job') || ''), rows: grid };
+  return { colour: String(lab('colour') || ''), job: String(lab('job') || ''), rails: rails, rows: grid };
 }
 
 /* ---------- storage (one JSON file in your Drive) ---------- */
