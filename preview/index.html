@@ -944,7 +944,14 @@ function mDate(t){var d=new Date(t);return MN[d.getMonth()]+" "+d.getDate();}
 function wBadge(x){var m=x.mark;if(!m)return "";if(m.s==="paint")return '<span class="pbadge">🎨 At '+esc(m.shop||"paint")+' · '+mDate(m.at)+'</span>';if(m.s==="done")return '<span class="pbadge done">✓ Done '+mDate(m.at)+'</span>';return "";}
 function wRow(x,dateLine){var c=wColour(x);return '<button type="button" class="dcard wrow'+(x.mark&&x.mark.s==="done"?' isdone':'')+'" data-a="cover" data-id="'+esc(x.id)+'"><span class="csw big" style="'+swStyle(c)+'"></span><span class="wtx"><b>'+esc(x.name)+'</b><span>'+(c?esc(c)+(wFromJob(x)?' <i>(jobsite colour)</i>':''):'<i>no colour set</i>')+(dateLine?' · '+mDate(x.at):(x.by?(x.cover&&x.cover.kind==="screens"?' · done by ':' · welded by ')+esc(x.by):''))+'</span>'+wBadge(x)+'</span><span class="chev">›</span></button>';}
 /* job name comes from the Job cell on the cover sheet; the sheet line shows what's left of the file title */
-function wLabel(x){var t=String(x.name||"").trim(),jn=wJob(x).n,cj=x.cover&&x.cover.job||"";[cj,jn].forEach(function(p2){if(p2&&t.toLowerCase().indexOf(p2.toLowerCase())===0)t=t.slice(p2.length).replace(/^[\s\-–—:,.]+/,"");});return t||"Cut sheet";}
+function wLabel(x){
+  /* the sheet's own name with the jobsite taken out: "Wellington East 3rd Floor" under Wellington East reads "3rd Floor" */
+  var raw=String(x.name||"").trim().replace(/\.xls[xm]?$/i,""),cj=x.cover&&x.cover.job||"",j=matchJob(cj)||matchJob(x.name),ps=[];
+  if(j)ps=[j.name,j.builder].concat(String(j.aka||"").split(","));else ps=[wJob(x).n];
+  ps=ps.map(function(q){return String(q||"").trim();}).filter(function(q){return q.length>1;}).sort(function(a,b){return b.length-a.length;});
+  var t=raw;ps.forEach(function(q){var re=new RegExp("(^|[^a-z0-9])"+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?![a-z0-9])","ig");var u=t.replace(re,"$1");if(/[a-z0-9]/i.test(u))t=u;});
+  t=t.replace(/\(\s*\)|\[\s*\]/g," ").replace(/^[\s\-–—:,.·]+|[\s\-–—:,.·]+$/g,"").replace(/\s{2,}/g," ");
+  return t&&t.toLowerCase()!==String(j?j.name:wJob(x).n).toLowerCase()?t:"Cut sheet";}
 function wRails(x){return x.cover&&typeof x.cover.rails==="number"?x.cover.rails:0;}
 function wLine(x,o){var r=wRails(x),meta=[];if(o.col)meta.push(esc(wColour(x)||"no colour"));if(r)meta.push(r+" rails");var sn=x.cover&&x.cover.kind==="screens"&&typeof x.cover.screens==="number"?x.cover.screens:0;if(sn)meta.push(sn+" screen"+(sn===1?"":"s"));if(o.date)meta.push(mDate(x.at));if(o.since&&x.mark){var dd=Math.floor((Date.now()-x.mark.at)/864e5);meta.push("there since "+mDate(x.mark.at)+(dd>0?" ("+dd+" day"+(dd===1?"":"s")+")":""));}
   return '<button type="button" class="wline'+(x.mark&&x.mark.s==="done"?' isdone':'')+'" data-a="cover" data-id="'+esc(x.id)+'"><span class="wl"><b>'+(o.job?esc(wJob(x).n)+' · ':'')+esc(wLabel(x))+'</b><span>'+meta.join(" · ")+'</span>'+(o.since?'':wBadge(x))+'</span><span class="chev">›</span></button>';}
