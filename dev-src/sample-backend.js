@@ -39,7 +39,7 @@
     var st=read();
     if(!opt||!opt.method||opt.method==="GET"){
       if(url.indexOf("action=vapid")>-1)return reply({ok:true,key:""});
-      if(url.indexOf("action=welded")>-1)return reply({ok:true,more:0,sheets:WELDED.map(function(w){var x=JSON.parse(JSON.stringify(w));x.at=Date.now()-w.daysAgo*864e5;x.updated=x.at;delete x.daysAgo;return x;})});
+      if(url.indexOf("action=welded")>-1){var mk={};try{mk=JSON.parse(localStorage.getItem(KEY+"-marks")||"{}");}catch(e){}return reply({ok:true,more:0,sheets:WELDED.map(function(w){var x=JSON.parse(JSON.stringify(w));x.at=Date.now()-w.daysAgo*864e5;x.updated=x.at;delete x.daysAgo;if(mk[x.id])x.mark=mk[x.id];return x;})});}
       var pub=JSON.parse(JSON.stringify(st));pub.calAway=[];pub.calSync=Date.now();
       pub.timeOff=(st.timeOff||[]).filter(function(t){return t.status==="approved";}).map(function(t){return{name:t.name,from:t.from,to:t.to,status:"approved"};});
       return reply({ok:true,state:pub});
@@ -53,6 +53,7 @@
       case "listOff":return reply(pinOk?{ok:true,timeOff:st.timeOff||[]}:bad);
       case "offStatus":if(!pinOk)return reply(bad);var x=(st.timeOff||[]).filter(function(t){return t.id===b.id;})[0];if(!x)return reply({ok:false,error:"not found"});
         if(b.status==="delete")st.timeOff=st.timeOff.filter(function(t){return t.id!==b.id;});else{x.status=b.status==="approved"?"approved":"declined";x.decided=Date.now();}write(st);return reply({ok:true,timeOff:st.timeOff,calNote:""});
+      case "coverMark":var mm={};try{mm=JSON.parse(localStorage.getItem(KEY+"-marks")||"{}");}catch(e){}if(b.status==="ready")delete mm[b.id];else mm[b.id]={s:b.status,shop:b.shop||(mm[b.id]&&mm[b.id].shop)||"",at:Date.now()};try{localStorage.setItem(KEY+"-marks",JSON.stringify(mm));}catch(e){}return reply({ok:true,mark:mm[b.id]||null});
       case "pushInfo":return reply(pinOk?{ok:true,subs:[],vapidPublic:"",vapidPrivate:""}:bad);
       default:return reply({ok:false,error:"Not available in sample mode"});
     }

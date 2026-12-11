@@ -114,6 +114,16 @@ function doPost(e) {
       if (dead.length) withLock_(() => savePushSubs_(pushSubs_().filter(x => dead.indexOf(x.endpoint) < 0)));
       return json_({ ok: true, codes: codes, sent: codes.filter(c => c >= 200 && c < 300).length, removed: dead.length });
     }
+    // delivery crew: say a cover sheet's rails are at a paint shop, or back / done (hides it), or undo
+    if (body.action === 'coverMark') return withLock_(() => {
+      const id = String(body.id || ''), s = String(body.status || '');
+      if (!/^[\w-]{10,80}$/.test(id) || ['paint', 'done', 'ready'].indexOf(s) < 0) return json_({ ok: false, error: 'bad request' });
+      const m = coverMarks_();
+      if (s === 'ready') delete m[id];
+      else m[id] = { s: s, shop: String(body.shop || (m[id] && m[id].shop) || '').trim().slice(0, 40), by: String(body.by || '').trim().slice(0, 40), at: Date.now() };
+      saveCoverMarks_(m);
+      return json_({ ok: true, mark: m[id] || null });
+    });
     if (body.action === 'requestOff') return withLock_(() => {
       const r = body.request || {};
       const name = String(r.name || '').trim().slice(0, 60), from = String(r.from || ''), to = String(r.to || r.from || '');
@@ -193,6 +203,8 @@ function weldedList_() {
   });
   Object.keys(store).forEach(k => { if (!keep[k]) { delete store[k]; dirty = true; } });
   if (dirty) saveCoverStore_(store);
+  const marks = coverMarks_();
+  out.forEach(x => { if (marks[x.id]) x.mark = marks[x.id]; });
   return { ok: true, sheets: out, more: more };
 }
 // Cover sheets already read, kept in a small JSON file next to the board data so each workbook is only opened once
@@ -201,6 +213,18 @@ function coverFile_() {
   if (id) { try { return DriveApp.getFileById(id); } catch (x) {} }
   const f = DriveApp.createFile('Crew Job Board - cover sheets.json', '{}', 'application/json');
   props.setProperty('COVER_FILE_ID', f.getId()); return f;
+}
+// where each cover sheet's rails are (at a paint shop / done), in a small JSON file next to the board data
+function marksFile_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('MARKS_FILE_ID');
+  if (id) { try { return DriveApp.getFileById(id); } catch (x) {} }
+  const f = DriveApp.createFile('Crew Job Board - cover sheet status.json', '{}', 'application/json');
+  props.setProperty('MARKS_FILE_ID', f.getId()); return f;
+}
+function coverMarks_() { try { return JSON.parse(marksFile_().getBlob().getDataAsString() || '{}'); } catch (x) { return {}; } }
+function saveCoverMarks_(m) {
+  const cut = Date.now() - 120 * 864e5; Object.keys(m).forEach(k => { if (!m[k] || m[k].at < cut) delete m[k]; });   // forget marks after ~4 months
+  marksFile_().setContent(JSON.stringify(m));
 }
 function coverStore_() { try { return JSON.parse(coverFile_().getBlob().getDataAsString() || '{}'); } catch (x) { return {}; } }
 function saveCoverStore_(st) { coverFile_().setContent(JSON.stringify(st)); }
