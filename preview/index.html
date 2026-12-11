@@ -191,7 +191,6 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .btn.org{--glow:var(--orange)}
 .btn:not(.pri):not(.org):not(.ghost),.tab:not(.on),.rbtn{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 0 rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.12)}
 .btn:active,.tab:active,.map:active{box-shadow:inset 0 2px 3px rgba(0,0,0,.25);transform:translateY(1px)}
-html[data-theme=sun] .btn,html[data-theme=sun] .tab,html[data-theme=sun] .map{box-shadow:none;background-image:none}
 /* ---- Glass theme: Apple-style liquid glass — clear panels, lit rims, sheen ---- */
 html[data-theme=glass]{--bg:#070B18;--card:rgba(8,22,36,.52);--ink:#FFFFFF;--muted:rgba(240,245,255,.88);--line:rgba(255,255,255,.28);--field:rgba(4,14,24,.45);
   --chip:rgba(255,255,255,.12);--chip2:rgba(8,22,36,.45);--amberbg:rgba(251,191,36,.16);--amberink:#FDE68A;--bad:#FDA4AF;--badbg:rgba(244,63,94,.16);
@@ -226,28 +225,27 @@ html[data-theme=glass] .btn.org{background:rgba(255,106,193,.5)}
 html[data-theme=glass] .modal{background:rgba(5,8,20,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 html[data-theme=glass] .box2{background:rgba(30,36,64,.55)}
 @media(prefers-reduced-motion:reduce){html[data-theme=glass] body::before{animation:none}}
-/* ---- Knit theme: cable-knit sweater background, linen patch cards with stitched edges, embroidered village ---- */
-html[data-theme=knit]{--bg:#EFE6D4;--card:#F6EEDC;--ink:#1E2A4A;--muted:#5D6681;--line:#D9CBB0;--field:#FBF6EC;--chip:#E9DEC7;--chip2:#F1E8D6;
-  --accent:#24345F;--tint:#EDE3CE;--tint2:#E6DAC1;--deep:#24345F;--orange:#B8322E;--on:#FBF6EC;--on2:#FBF6EC;
-  --msbg:#F6E1DA;--lobg:#F5E7C2;--loink:#6E4B12;--awaybg:#E9DEC7;--awayink:#4A4F63;
-  --hdr:url("/crew-board/knit-navy.webp") center/256px;color-scheme:light}
-html[data-theme=knit] body{background:#EFE6D4 url("/crew-board/knit-bg.webp") center top/240px repeat fixed}
-html[data-theme=knit] .site,html[data-theme=knit] .wcard,html[data-theme=knit] .dcard,html[data-theme=knit] .wx,html[data-theme=knit] .empty,html[data-theme=knit] .offform,html[data-theme=knit] .offrow,html[data-theme=knit] .rrow,html[data-theme=knit] .ftile,html[data-theme=knit] .wday,html[data-theme=knit] .punch,html[data-theme=knit] .foot,html[data-theme=knit] .box2{background:var(--card) url("/crew-board/knit-linen.webp") center/192px;outline:2px dashed rgba(36,52,95,.32);outline-offset:-7px;box-shadow:0 3px 0 rgba(120,100,70,.18),0 10px 22px -10px rgba(90,70,40,.35)}
-html[data-theme=knit] .wx,html[data-theme=knit] .empty,html[data-theme=knit] .foot,html[data-theme=knit] .wday{border:1px solid #D9CBB0}
-html[data-theme=knit] .top{border-bottom:0;box-shadow:0 6px 18px -8px rgba(30,44,82,.6)}
-html[data-theme=knit] .top::after{content:"";position:absolute;left:12px;right:12px;bottom:7px;border-bottom:2px dashed rgba(251,246,236,.55);pointer-events:none}
-html[data-theme=knit] .top{position:relative}
-html[data-theme=knit] .top .brand b{background:url("/crew-board/knit-title1.webp") left center/contain no-repeat;-webkit-text-fill-color:transparent;color:transparent;width:256px;height:28px;max-width:100%;overflow:hidden;white-space:nowrap;font-size:0;margin-top:6px;padding:0}
-@media(max-width:560px){html[data-theme=knit] .top .brand b{background-image:url("/crew-board/knit-title2.webp");width:140px;height:48px;margin-bottom:6px}}
-html[data-theme=knit] .logo{position:relative}html[data-theme=knit] .logo,html[data-theme=knit] .logo img{height:48px}@media(max-width:560px){html[data-theme=knit] .logo,html[data-theme=knit] .logo img{height:34px}html[data-theme=knit] .top .eyebrow{letter-spacing:.02em;font-size:10.5px}}html[data-theme=knit] .logo img{opacity:0}
-html[data-theme=knit] .logo::after{content:"";position:absolute;left:-1.3%;top:-10%;width:102.6%;height:120%;background:url("/crew-board/knit-logo.webp?v=2") center/100% 100% no-repeat;pointer-events:none}
-html[data-theme=knit] .top .eyebrow{color:#C9D3EA}
-html[data-theme=knit] .stick{background:rgba(239,230,212,.92)}
-html[data-theme=knit] .tab{background:#F6EEDC url("/crew-board/knit-linen.webp") center/192px;border-color:#D9CBB0}
-html[data-theme=knit] .tab.on,html[data-theme=knit] .btn.pri,html[data-theme=knit] .map{background:#24345F;outline:2px dashed rgba(251,246,236,.55);outline-offset:-5px}
-html[data-theme=knit] .btn.org{outline:2px dashed rgba(251,246,236,.55);outline-offset:-5px}
-html[data-theme=knit] .wrap{position:relative;z-index:1;padding-bottom:calc(min(54vw,320px) + 24px + env(safe-area-inset-bottom))}
-html[data-theme=knit] .wrap::after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:env(safe-area-inset-bottom);width:min(104vw,620px);height:min(54vw,320px);background:url("/crew-board/knit-scene.webp") center bottom/contain no-repeat;pointer-events:none;filter:drop-shadow(0 -2px 6px rgba(90,70,40,.25))}
+/* ---- Glass Light: the Glass theme with frosted white glass on a pale sky ---- */
+html.gl[data-theme=glass]{--bg:#EAF3FA;--card:rgba(255,255,255,.58);--ink:#0F2233;--muted:#3F5669;--line:rgba(15,34,51,.14);--field:rgba(255,255,255,.72);
+  --chip:rgba(255,255,255,.62);--chip2:rgba(255,255,255,.5);--amberbg:rgba(251,191,36,.22);--amberink:#7A4E00;--bad:#B4233A;--badbg:rgba(244,63,94,.12);
+  --accent:#0A6CD6;--tint:rgba(255,255,255,.4);--tint2:rgba(255,255,255,.55);--deep:#0B3B5C;--orange:#2289BB;--on:#fff;--on2:#fff;
+  --msbg:rgba(244,63,94,.12);--lobg:rgba(251,191,36,.18);--loink:#7A4E00;--awaybg:rgba(255,255,255,.55);--awayink:#334155;color-scheme:light}
+html.gl[data-theme=glass] body{background:#EAF3FA;text-shadow:none}
+html.gl[data-theme=glass] body::before{background:radial-gradient(34% 26% at 22% 20%,#BFE3F7 0,transparent 70%),radial-gradient(30% 24% at 82% 30%,#D3ECFB 0,transparent 70%),radial-gradient(38% 30% at 70% 82%,#A9D6F0 0,transparent 70%),radial-gradient(30% 26% at 15% 78%,#E4F1FA 0,transparent 70%),
+    repeating-linear-gradient(115deg,rgba(255,255,255,.35) 0 2px,transparent 2px 46px),linear-gradient(160deg,#F7FBFE 0%,#E3EFF8 60%,#D4E7F4 100%)}
+html.gl[data-theme=glass] body::after{opacity:.5;filter:brightness(.62) saturate(1.2) drop-shadow(0 6px 24px rgba(34,137,187,.35))}
+html.gl[data-theme=glass] .site,html.gl[data-theme=glass] .wcard,html.gl[data-theme=glass] .dcard,html.gl[data-theme=glass] .wx,html.gl[data-theme=glass] .empty,html.gl[data-theme=glass] .offform,html.gl[data-theme=glass] .offrow,html.gl[data-theme=glass] .rrow,html.gl[data-theme=glass] .th,html.gl[data-theme=glass] .ftile,html.gl[data-theme=glass] .wday,html.gl[data-theme=glass] .punch,html.gl[data-theme=glass] .box2,html.gl[data-theme=glass] .foot{background:rgba(255,255,255,.58);border-color:rgba(255,255,255,.85);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.95),inset -1px -1px 0 rgba(255,255,255,.4),0 10px 30px rgba(30,70,110,.13)}
+html.gl[data-theme=glass] .btn,html.gl[data-theme=glass] .tab,html.gl[data-theme=glass] .rbtn,html.gl[data-theme=glass] .round{background:rgba(255,255,255,.62);color:var(--ink);border-color:rgba(255,255,255,.9);box-shadow:inset 1.5px 1.5px 0 #fff,0 4px 14px rgba(30,70,110,.12)}
+html.gl[data-theme=glass] .btn.pri,html.gl[data-theme=glass] .map{background:rgba(10,108,214,.86);color:#fff;border-color:rgba(255,255,255,.5)}
+html.gl[data-theme=glass] .btn.org{background:rgba(34,137,187,.86);color:#fff}
+html.gl[data-theme=glass] .top{background:rgba(18,58,82,.9)}
+html.gl[data-theme=glass] .top .btn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3);box-shadow:none}
+html.gl[data-theme=glass] .tabs{background:rgba(255,255,255,.6);border-color:rgba(255,255,255,.9);box-shadow:inset 1.5px 1.5px 0 #fff,0 10px 26px rgba(30,70,110,.14)}
+html.gl[data-theme=glass] .tabs .tab{background:transparent;box-shadow:none;color:var(--ink)}
+html.gl[data-theme=glass] .tabs .tab.on{background:rgba(10,108,214,.88);color:#fff;border-color:rgba(255,255,255,.6);box-shadow:0 4px 14px rgba(10,108,214,.3)}
+html.gl[data-theme=glass] .modal{background:rgba(30,50,70,.22)}
+html.gl[data-theme=glass] .box2{background:rgba(255,255,255,.82)}
+html.gl[data-theme=glass] input,html.gl[data-theme=glass] select,html.gl[data-theme=glass] textarea{background:var(--field);color:var(--ink)}
 /* ---- deficiency list (folded) ---- */
 .punch{background:var(--tint);border:1px solid var(--line);border-radius:14px;margin:12px 0}
 .punch summary{list-style:none;cursor:pointer;padding:12px 16px;font-weight:600;display:flex;align-items:center;gap:8px}
@@ -261,10 +259,6 @@ html[data-theme=knit] .wrap::after{content:"";position:absolute;left:50%;transfo
 html[data-theme=night]{--bg:#0B1722;--card:#12212F;--ink:#E7EEF5;--muted:#93A5B8;--line:#22374A;--field:#0F1C28;--chip:#1A2E40;--chip2:#14283A;
   --amberbg:#3A2F12;--amberink:#FCD34D;--bad:#FCA5A5;--badbg:#3B1A1A;--accent:#2393C9;--tint:#142A3B;--tint2:#173247;--deep:#CFE6F5;--orange:#36A9E1;
   --msbg:#3B1A1A;--lobg:#3A2F12;--loink:#FCD34D;--awaybg:#22303C;--awayink:#C9D3DC;color-scheme:dark}
-html[data-theme=sun]{--bg:#FFFFFF;--card:#FFFFFF;--ink:#000;--muted:#222;--line:#000;--field:#FFF;--chip:#ECECEC;--chip2:#F3F3F3;
-  --accent:#000;--tint:#F2F2F2;--tint2:#ECECEC;--deep:#000;--orange:#0050C8;--hdr:#000;color-scheme:light}
-html[data-theme=sun] .site,html[data-theme=sun] .wcard,html[data-theme=sun] .tab,html[data-theme=sun] .btn{border:2px solid #000}
-html[data-theme=sun] body{font-weight:500}
 html[data-theme=hivis]{--bg:#0D0D0D;--card:#191919;--ink:#FFF;--muted:#BDBDBD;--line:#333;--field:#111;--chip:#262626;--chip2:#1C1C1C;
   --amberbg:#3A2A00;--amberink:#FFB020;--bad:#FF7A6B;--badbg:#3B1A1A;--accent:#D4FF00;--on:#111;--on2:#111;--tint:#1F2212;--tint2:#262A10;--deep:#D4FF00;--orange:#D4FF00;
   --msbg:#3B1A1A;--lobg:#3A2A00;--loink:#FFB020;--awaybg:#2A2A2A;--awayink:#DDD;--hdr:#0D0D0D;color-scheme:dark}
@@ -273,8 +267,6 @@ html[data-theme=wizard]{--bg:#150F29;--card:#211939;--ink:#F2EDFF;--muted:#B4A9D
   --amberbg:#3B2F10;--amberink:#FFD36B;--bad:#FF9A9A;--badbg:#3D1A2A;--accent:#6D3FD8;--tint:#2B2250;--tint2:#33285C;--deep:#FFD36B;--orange:#F5B301;--on2:#1A1200;
   --msbg:#3D1A2A;--lobg:#3B2F10;--loink:#FFD36B;--awaybg:#2B2250;--awayink:#D9D0F5;--hdr:linear-gradient(160deg,#3A2577 0%,#150F29 100%);color-scheme:dark}
 html[data-theme=wizard] body{background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff8 50%,transparent),radial-gradient(1px 1px at 120px 80px,#fff6 50%,transparent),radial-gradient(1.5px 1.5px at 200px 160px,#f5b30188 50%,transparent),radial-gradient(1px 1px at 60px 200px,#fff5 50%,transparent);background-size:260px 260px}
-html[data-theme=classic]{--bg:#F4EFE7;--card:#FFFDF9;--ink:#2A2622;--muted:#6B635A;--line:#E3DACC;--field:#FAF6F0;--chip:#EFE8DC;--chip2:#EAE3D8;
-  --accent:#2F5D50;--tint:#EEF4F1;--tint2:#E4EDE9;--deep:#21443A;--orange:#E8590C;--hdr:linear-gradient(160deg,#2F5D50 0%,#21443A 100%);color-scheme:light}
 html[data-theme=xmas]{--bg:#0E2A1C;--card:#14382A;--ink:#FFF8EE;--muted:#B9D3C2;--line:#24533D;--field:#10301F;--chip:#1D4532;--chip2:#173D2B;
   --amberbg:#3B2F10;--amberink:#F3D27A;--bad:#FF9A9A;--badbg:#3D1A1A;--accent:#C8102E;--tint:#1A4231;--tint2:#20503A;--deep:#F3D27A;--orange:#E8B923;--on2:#2A1A00;
   --msbg:#3D1A1A;--lobg:#3B2F10;--loink:#F3D27A;--awaybg:#1D4532;--awayink:#DCEBE1;--hdr:linear-gradient(160deg,#C8102E 0%,#7A0C1C 100%);color-scheme:dark}
@@ -713,22 +705,23 @@ var xsnow=(function(){
 })();
 /* ---------- themes: each phone picks its own (saved on the device) ---------- */
 var THEMES=[["auto","Auto","#EDF1F5","#16445F","#2289BB"],["ridgeway","Ridgeway","#EDF1F5","#16445F","#2289BB"],["night","Ridgeway Night","#0B1722","#2393C9","#36A9E1"],
-  ["sun","Sunlight","#FFFFFF","#000000","#0050C8"],["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["classic","Classic","#F4EFE7","#2F5D50","#E8590C"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["knit","Cozy Winter","#EFE6D4","#24345F","#B8322E"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"]];
+  ["hivis","Hi-Vis","#0D0D0D","#D4FF00","#D4FF00"],["wizard","Wizard","#150F29","#6D3FD8","#F5B301"],["xmas","Christmas","#0E2A1C","#C8102E","#E8B923"],["glass","Glass","linear-gradient(135deg,#6366F1,#0EA5E9 50%,#EC4899)","#3B82F6","#F472B6"],["glasslight","Glass Light","linear-gradient(135deg,#DBEEFB,#FFFFFF 50%,#E3F2FC)","#0A6CD6","#2289BB"]];
 var THEME_DARK={night:1,hivis:1,wizard:1,xmas:1,glass:1},THEME_KEY="cjb-theme";
-function savedTheme(){try{return localStorage.getItem(THEME_KEY)||"auto";}catch(e){return "auto";}}
+function savedTheme(){var t="auto";try{t=localStorage.getItem(THEME_KEY)||"auto";}catch(e){}return THEMES.some(function(x){return x[0]===t;})?t:"auto";}
 var themeMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):{matches:false};
 function applyTheme(){
   var pick=savedTheme(),t=pick==="auto"?(themeMq.matches?"night":"ridgeway"):pick,h=document.documentElement;
-  if(t==="ridgeway")h.removeAttribute("data-theme");else h.setAttribute("data-theme",t);
+  h.classList.toggle("gl",t==="glasslight");   /* Glass Light = the Glass theme with light glass */
+  if(t==="ridgeway")h.removeAttribute("data-theme");else h.setAttribute("data-theme",t==="glasslight"?"glass":t);
   if(document.body){if(t==="xmas")xsnow.start();else xsnow.stop();}
-  var m=document.querySelector('meta[name=theme-color]');if(m)m.content={sun:"#000000",hivis:"#0D0D0D",wizard:"#2A1D55",classic:"#2F5D50",xmas:"#C8102E",glass:"#0B1020",knit:"#1E2C52"}[t]||"#123A52";
+  var m=document.querySelector('meta[name=theme-color]');if(m)m.content={hivis:"#0D0D0D",wizard:"#2A1D55",xmas:"#C8102E",glass:"#0B1020",glasslight:"#123A52"}[t]||"#123A52";
 }
 if(themeMq.addEventListener)themeMq.addEventListener("change",applyTheme);
 applyTheme();
 if(!document.body)document.addEventListener("DOMContentLoaded",applyTheme);
 function themeForm(){
   var cur=savedTheme();
-  openModal('<h2>🎨 Theme</h2><p style="margin:0;color:var(--muted);font-weight:500">Just for this phone. Auto follows your phone: Ridgeway in the day, Ridgeway Night in dark mode. Sunlight is extra contrast for working outside.</p><div class="themes">'+
+  openModal('<h2>🎨 Theme</h2><p style="margin:0;color:var(--muted);font-weight:500">Just for this phone. Auto follows your phone: Ridgeway in the day, Ridgeway Night in dark mode.</p><div class="themes">'+
     THEMES.map(function(t){return '<button type="button" class="th" data-a="setTheme" data-t="'+t[0]+'" aria-pressed="'+(cur===t[0])+'"><i style="'+(t[0]==="auto"?'background:linear-gradient(90deg,#EDF1F5 50%,#0B1722 50%)':'background:'+t[2])+';outline:1px solid #0002"><u style="background:'+t[4]+'"></u><b style="background:'+t[3]+'"></b></i><span>'+t[1]+'</span></button>';}).join("")+
     '</div><div class="mrow"><button class="btn pri" data-a="close">Done</button></div>');
 }
