@@ -991,7 +991,7 @@ function renderWeek(){
 var jobsBy="sites";try{jobsBy=localStorage.getItem("cjb-jobsby")||"sites";}catch(e){}
 function renderJobs(){
   var h='<div class="nav"><h1>Jobsites<small>'+state.jobs.length+' sites · addresses, contacts, access and colours</small></h1>'+(editing()?'<button class="btn pri" data-a="addJob">+ Add jobsite</button>':'')+'</div>';
-  h+='<div class="seg"><button class="tab'+(jobsBy!=="colours"?' on':'')+'" data-a="jobsBy" data-v="sites">📍 Sites</button><button class="tab'+(jobsBy==="colours"?' on':'')+'" data-a="jobsBy" data-v="colours">🎨 Colours</button><button class="tab'+(jobsBy==="welded"?' on':'')+'" data-a="jobsBy" data-v="welded">📄 Cover Sheets</button></div>';
+  h+='<div class="seg"><button class="tab'+(jobsBy!=="colours"&&jobsBy!=="welded"?' on':'')+'" data-a="jobsBy" data-v="sites">📍 Sites</button><button class="tab'+(jobsBy==="colours"?' on':'')+'" data-a="jobsBy" data-v="colours">🎨 Colours</button><button class="tab'+(jobsBy==="welded"?' on':'')+'" data-a="jobsBy" data-v="welded">📄 Cover Sheets</button></div>';
   h+='<input class="search" id="jq" placeholder="'+(jobsBy==="colours"?'Search a colour or job…':jobsBy==="welded"?'Search a job, sheet or colour…':'Search jobsites…')+'" value="'+esc(q)+'">';
   if(jobsBy==="colours")return h+renderColours();
   if(jobsBy==="welded")return h+renderWelded();
