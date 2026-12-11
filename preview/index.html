@@ -866,7 +866,7 @@ function renderWeek(){
 var jobsBy="sites";try{jobsBy=localStorage.getItem("cjb-jobsby")||"sites";}catch(e){}
 function renderJobs(){
   var h='<div class="nav"><h1>Jobsites<small>'+state.jobs.length+' sites · addresses, contacts, access and colours</small></h1>'+(editing()?'<button class="btn pri" data-a="addJob">+ Add jobsite</button>':'')+'</div>';
-  h+='<div class="seg"><button class="tab'+(jobsBy!=="colours"?' on':'')+'" data-a="jobsBy" data-v="sites">📍 Sites</button><button class="tab'+(jobsBy==="colours"?' on':'')+'" data-a="jobsBy" data-v="colours">🎨 Colours</button><button class="tab'+(jobsBy==="welded"?' on':'')+'" data-a="jobsBy" data-v="welded">🔥 Welded</button></div>';
+  h+='<div class="seg"><button class="tab'+(jobsBy!=="colours"?' on':'')+'" data-a="jobsBy" data-v="sites">📍 Sites</button><button class="tab'+(jobsBy==="colours"?' on':'')+'" data-a="jobsBy" data-v="colours">🎨 Colours</button><button class="tab'+(jobsBy==="welded"?' on':'')+'" data-a="jobsBy" data-v="welded">📄 Cover Sheets</button></div>';
   h+='<input class="search" id="jq" placeholder="'+(jobsBy==="colours"?'Search a colour or job…':jobsBy==="welded"?'Search a job, sheet or colour…':'Search jobsites…')+'" value="'+esc(q)+'">';
   if(jobsBy==="colours")return h+renderColours();
   if(jobsBy==="welded")return h+renderWelded();
@@ -915,10 +915,10 @@ function wFromJob(x){return !(x.cover&&x.cover.colour)&&!!wColour(x);}
 function renderWelded(){
   if(!WELD||Date.now()-WELD.at>60000)setTimeout(loadWelded,0);
   var ql=q.trim().toLowerCase(),h='';
-  if(!WELD)return h+'<div class="empty">'+(weldErr?'Couldn’t load the welded sheets. Tap 🔥 Welded again to retry.':'Loading the welded sheets…')+'</div>';
+  if(!WELD)return h+'<div class="empty">'+(weldErr?'Couldn’t load the cover sheets. Tap 📄 Cover Sheets again to retry.':'Loading the cover sheets…')+'</div>';
   var list=WELD.sheets.filter(function(x){return !ql||(x.name+" "+wColour(x)+" "+(x.by||"")).toLowerCase().indexOf(ql)>-1;});
-  h+='<p class="hint">Sheets signed off as welded in the last 50 days, newest first. Tap one to see its Cover sheet.'+(WELD.more?' <b>Reading '+WELD.more+' more…</b>':'')+'</p>';
-  if(!list.length)h+='<div class="empty">'+(ql?'Nothing matches “'+esc(q)+'”.':'Nothing welded in the last 50 days.')+'</div>';
+  h+='<p class="hint">Cover sheets for everything finished in the shop in the last 50 days, newest first. Tap one to open it.'+(WELD.more?' <b>Reading '+WELD.more+' more…</b>':'')+'</p>';
+  if(!list.length)h+='<div class="empty">'+(ql?'Nothing matches “'+esc(q)+'”.':'No cover sheets from the last 50 days.')+'</div>';
   var lastDay="";
   list.forEach(function(x){var d=new Date(x.at),dk=key(d),c=wColour(x);
     if(dk!==lastDay){lastDay=dk;h+='<h3 class="wdayh">'+(dk===realToday()?'Today':dk===addDays(realToday(),-1)?'Yesterday':DN[d.getDay()]+', '+MN[d.getMonth()]+' '+d.getDate())+'</h3>';}
