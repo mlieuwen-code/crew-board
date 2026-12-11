@@ -911,6 +911,7 @@ function loadWelded(again){
   }).catch(function(){weldLoading=false;weldErr=navigator.onLine===false?"offline":"error";if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)render();});
 }
 function wColour(x){if(x.cover&&x.cover.colour)return x.cover.colour;var j=matchJob(x.cover&&x.cover.job||x.name);var c=j?jobCols(j):[];return c.length?c[0].c:"";}
+function wFromJob(x){return !(x.cover&&x.cover.colour)&&!!wColour(x);}
 function renderWelded(){
   if(!WELD||Date.now()-WELD.at>60000)setTimeout(loadWelded,0);
   var ql=q.trim().toLowerCase(),h='';
@@ -921,14 +922,14 @@ function renderWelded(){
   var lastDay="";
   list.forEach(function(x){var d=new Date(x.at),dk=key(d),c=wColour(x);
     if(dk!==lastDay){lastDay=dk;h+='<h3 class="wdayh">'+(dk===realToday()?'Today':dk===addDays(realToday(),-1)?'Yesterday':DN[d.getDay()]+', '+MN[d.getMonth()]+' '+d.getDate())+'</h3>';}
-    h+='<button type="button" class="dcard wrow" data-a="cover" data-id="'+esc(x.id)+'"><span class="csw big" style="'+swStyle(c)+'"></span><span class="wtx"><b>'+esc(x.name)+'</b><span>'+(c?esc(c):'<i>colour not on the sheet</i>')+(x.by?' · welded by '+esc(x.by):'')+'</span></span><span class="chev">›</span></button>';});
+    h+='<button type="button" class="dcard wrow" data-a="cover" data-id="'+esc(x.id)+'"><span class="csw big" style="'+swStyle(c)+'"></span><span class="wtx"><b>'+esc(x.name)+'</b><span>'+(c?esc(c)+(wFromJob(x)?' <i>(jobsite colour)</i>':''):'<i>no colour set</i>')+(x.by?' · welded by '+esc(x.by):'')+'</span></span><span class="chev">›</span></button>';});
   return h;
 }
 function fmtIn(v){if(typeof v!=="number"||Math.round(v)===v)return v;var w=Math.floor(v),n=Math.round((v-w)*16);if(n===16){w++;n=0;}if(!n)return w;var dd=16;while(n%2===0&&dd>1){n/=2;dd/=2;}return (w?w+" ":"")+n+"/"+dd;}
 function coverModal(id){
   var x=(WELD&&WELD.sheets||[]).filter(function(s){return s.id===id;})[0];if(!x)return;
-  var c=wColour(x),cv=x.cover||{},h='<h2>'+esc(x.name)+'</h2><p style="margin:0 0 10px;color:var(--muted);font-weight:600"><span class="csw" style="'+swStyle(c)+'"></span> '+esc(c||"No colour on the sheet")+' · welded '+new Date(x.at).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+(x.by?' by '+esc(x.by):'')+'</p>';
-  if(cv.error||!cv.rows)h+='<div class="empty">'+(cv.error?'Couldn’t read the Cover sheet ('+esc(cv.error)+').':'The Cover sheet is still being read. Try again in a moment.')+'</div>';
+  var c=wColour(x),cv=x.cover||{},h='<h2>'+esc(x.name)+'</h2><p style="margin:0 0 10px;color:var(--muted);font-weight:600"><span class="csw" style="'+swStyle(c)+'"></span> '+esc(c||"No colour set")+(wFromJob(x)?' (jobsite colour — not on the sheet)':'')+' · welded '+new Date(x.at).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+(x.by?' by '+esc(x.by):'')+'</p>';
+  if(cv.error||!cv.rows)h+='<div class="empty">'+(cv.error==="no COVER tab"?'This sheet has no Cover tab (privacy screen, fence or older sheet), so there’s nothing more to show here.':cv.error?'Couldn’t read the Cover sheet ('+esc(cv.error)+').':'The Cover sheet is still being read. Try again in a moment.')+'</div>';
   else{
     var isHd=function(t,v){return t!==""&&(v===""||v==null)&&String(t)===String(t).toUpperCase()&&/[A-Z]{3}/.test(t);};
     var part=function(ci){var out="";cv.rows.forEach(function(r){if(!r)return;var t=r[ci],v=r[ci+1];if(t===""&&v==="")return;
