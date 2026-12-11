@@ -1049,7 +1049,7 @@ function smallParts(cv){
   return sp;}
 function wFromJob(x){return !(x.cover&&x.cover.colour)&&!!wColour(x);}
 /* where a sheet's rails are: x.mark = {s:"paint"|"done", shop, at} (set by the delivery crew) */
-var showDone=false,PAINT_SHOPS=["Hi Pro"];
+var showDone=false,PAINT_SHOPS=["Hi Pro","Papa"];
 function mDate(t){var d=new Date(t);return MN[d.getMonth()]+" "+d.getDate();}
 function wBadge(x){var m=x.mark;if(!m)return "";if(m.s==="paint")return '<span class="pbadge">🎨 At '+esc(m.shop||"paint")+' · '+mDate(m.at)+'</span>';if(m.s==="done")return '<span class="pbadge done">✓ Done '+mDate(m.at)+'</span>';return "";}
 function wRow(x,dateLine){var c=wColour(x);return '<button type="button" class="dcard wrow'+(x.mark&&x.mark.s==="done"?' isdone':'')+'" data-a="cover" data-id="'+esc(x.id)+'"><span class="csw big" style="'+swStyle(c)+'"></span><span class="wtx"><b>'+esc(x.name)+'</b><span>'+(c?esc(c)+(wFromJob(x)?' <i>(jobsite colour)</i>':''):'<i>no colour set</i>')+(dateLine?' · '+mDate(x.at):(x.by?' · welded by '+esc(x.by):''))+'</span>'+wBadge(x)+'</span><span class="chev">›</span></button>';}
