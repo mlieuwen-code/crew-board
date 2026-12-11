@@ -201,6 +201,11 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .jsrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;cursor:pointer}.jsrow span:nth-child(2){flex:1}.jsrow small{color:var(--muted)}.jsrow.on{color:var(--accent)}.jsrow.on::after{content:"●";font-size:10px}
 .covsum{background:#FFD43B;color:#1A1714;border-radius:14px;padding:10px 14px;margin:0 0 14px;font-size:16px}.covsum .cs1{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.15)}
 .covsum span{font-weight:600}.covsum .cs1 b{font-size:20px;display:flex;align-items:center;gap:6px}.covsum .cs2{padding-top:6px}.covsum .csb{border-bottom:1px solid rgba(0,0,0,.15);padding-bottom:6px}.covsum .csn{float:right;font-size:20px}.covsum i{font-style:normal;opacity:.75}.covsum ul{margin:6px 0 2px;padding:0;list-style:none}.covsum li{padding:2px 0;break-inside:avoid}.covsum li b{display:inline-block;min-width:2ch}
+.wgrp.wfd>summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wgrp.wfd>summary::-webkit-details-marker{display:none}
+.wgrp.wfd:not([open])>summary{padding-bottom:12px}
+.wgrp.wfd>summary .fchev{font-size:26px;line-height:1;color:var(--muted);transition:transform .15s}
+.wgrp.wfd[open]>summary .fchev{transform:rotate(90deg)}
 .dcard.fold{padding:0}
 .dcard.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:14px 16px;margin:0;-webkit-tap-highlight-color:transparent}
 .dcard.fold>summary::-webkit-details-marker{display:none}
@@ -972,7 +977,8 @@ function wLine(x,o){var r=wRails(x),meta=[];if(o.col)meta.push(esc(wColour(x)||"
 function wGroup(title,sw,rows,o){var tr=0,cs={};rows.forEach(function(x){tr+=wRails(x);var c=wColour(x);if(c)cs[c]=1;});var cl=Object.keys(cs);
   var sub=(o.showCols?(cl.length?cl.map(esc).join(" + "):'<i>no colour set</i>')+' · ':'')+rows.length+' sheet'+(rows.length===1?'':'s')+(tr?' · '+tr+' rails':'');
   var lo={date:o.date,job:o.job,since:o.since,col:o.showCols&&cl.length>1};
-  return '<div class="dcard wgrp"><div class="wgh"><span class="csw big" style="'+swStyle(sw)+'"></span><span class="wtx"><b>'+esc(title)+'</b><span>'+sub+'</span></span></div>'+rows.map(function(x){return wLine(x,lo);}).join("")+'</div>';}
+  var fk="w:"+String(title).toLowerCase();
+  return '<details class="dcard wgrp wfd" data-fk="'+esc(fk)+'"'+(OPENF[fk]||q.trim()?' open':'')+'><summary class="wgh"><span class="csw big" style="'+swStyle(sw)+'"></span><span class="wtx"><b>'+esc(title)+'</b><span>'+sub+'</span></span><span class="fchev">›</span></summary>'+rows.map(function(x){return wLine(x,lo);}).join("")+'</details>';}
 function groupBy(list,kf){var g={},ord=[];list.forEach(function(x){var kk=kf(x);if(!g[kk.k]){g[kk.k]={n:kk.n,rows:[]};ord.push(kk.k);}g[kk.k].rows.push(x);});return ord.map(function(kk){return g[kk];});}
 function renderWelded(){
   if(!WELD||Date.now()-WELD.at>60000)setTimeout(loadWelded,0);
