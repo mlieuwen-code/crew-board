@@ -187,7 +187,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .covgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}@media(max-width:600px){.covgrid{grid-template-columns:1fr;gap:4px}}table.cover{border-collapse:collapse;width:100%;font-size:15px}table.cover td,table.cover th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.cover td:nth-child(2),table.cover td:nth-child(5){font-weight:700;white-space:nowrap}table.cover th{font-size:13px;letter-spacing:.04em;color:var(--muted);padding-top:12px}table.cover td.gap{border:0;width:10px}table.cover td.hi{background:#FFD43B;color:#1A1714}
 .hint{color:var(--muted);font-size:15px;margin:0 0 8px}
 .covsum{background:#FFD43B;color:#1A1714;border-radius:14px;padding:10px 14px;margin:0 0 14px;font-size:16px}.covsum .cs1{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.15)}
-.covsum span{font-weight:600}.covsum .cs1 b{font-size:20px;display:flex;align-items:center;gap:6px}.covsum .cs2{padding-top:6px}.covsum ul{margin:6px 0 2px;padding:0;list-style:none;columns:2;column-gap:16px}.covsum li{padding:2px 0;break-inside:avoid}.covsum li b{display:inline-block;min-width:2ch}
+.covsum span{font-weight:600}.covsum .cs1 b{font-size:20px;display:flex;align-items:center;gap:6px}.covsum .cs2{padding-top:6px}.covsum ul{margin:6px 0 2px;padding:0;list-style:none}.covsum li{padding:2px 0;break-inside:avoid}.covsum li b{display:inline-block;min-width:2ch}
 .colhd{display:flex;align-items:center;gap:10px;font-size:20px;margin-bottom:6px}.colhd small{margin-left:auto;color:var(--muted);font-size:14px;font-weight:600}
 .csw.big{width:30px;height:30px;border-width:2px}
 .colrowv{padding:8px 0;border-top:1px solid var(--line);font-size:16px}.colrowv div{color:var(--muted);font-size:14px;font-weight:600}.colrowv .rt{font-weight:500}.colrowv.nocol{color:var(--muted);font-weight:600}
@@ -933,13 +933,16 @@ function coverModal(id){
   var c=wColour(x),cv=x.cover||{},h='<h2>'+esc(x.name)+'</h2><p style="margin:0 0 10px;color:var(--muted);font-weight:600"><span class="csw" style="'+swStyle(c)+'"></span> '+esc(c||"No colour set")+(wFromJob(x)?' (jobsite colour — not on the sheet)':'')+' · welded '+new Date(x.at).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+(x.by?' by '+esc(x.by):'')+'</p>';
   if(cv.error||!cv.rows)h+='<div class="empty">'+(cv.error==="no COVER tab"?'This sheet has no Cover tab (privacy screen, fence or older sheet), so there’s nothing more to show here.':cv.error?'Couldn’t read the Cover sheet ('+esc(cv.error)+').':'The Cover sheet is still being read. Try again in a moment.')+'</div>';
   else{
-    var sp=[],inFab=false;cv.rows.forEach(function(r){if(!r)return;var t=String(r[3]||""),v=r[4];
+    /* small parts that go to paint on their own: Fab Parts that aren't already on the rail (TRC, channel blocks, end caps, built-in corners/joints are),
+       plus the screw-on brackets */
+    var ONRAIL=/^(trc|channel blocks|end caps|built-in)/i,sp=[],inFab=false;cv.rows.forEach(function(r){if(!r)return;var t=String(r[3]||""),v=r[4];
       if(/^fab parts$/i.test(t)){inFab=true;return;}if(!inFab)return;
       if(t&&(v===""||v==null)&&t===t.toUpperCase()&&/[A-Z]{3}/.test(t)){inFab=false;return;}
-      if(!t||/^item$/i.test(t))return;if(typeof v==="number"&&v>0)sp.push([t,v]);});
+      if(!t||/^item$/i.test(t)||ONRAIL.test(t))return;if(typeof v==="number"&&v>0)sp.push([t,v]);});
+    cv.rows.forEach(function(r){if(!r)return;var t=String(r[0]||""),v=r[1];if(/flange brackets \(screw-on\)/i.test(t)&&typeof v==="number"&&v>0)sp.push([t.replace(/\s*\(screw-on\)/i,""),v]);});
     h+='<div class="covsum"><div class="cs1"><span>Colour</span><b><span class="csw" style="'+swStyle(c)+'"></span> '+esc(c||"Not set")+'</b></div>'+
       (cv.rails!=null?'<div class="cs1"><span>Total rails</span><b>'+cv.rails+'</b></div>':'')+
-      '<div class="cs2"><span>Small parts</span>'+(sp.length?'<ul>'+sp.map(function(p){return '<li><b>'+esc(fmtIn(p[1]))+'</b> '+esc(p[0])+'</li>';}).join("")+'</ul>':'<em>none</em>')+'</div></div>';
+      '<div class="cs2"><span>Small parts for paint</span>'+(sp.length?'<ul>'+sp.map(function(p){return '<li><b>'+esc(fmtIn(p[1]))+'</b> '+esc(p[0])+'</li>';}).join("")+'</ul>':'<em>none</em>')+'</div></div>';
     var isHd=function(t,v){return t!==""&&(v===""||v==null)&&String(t)===String(t).toUpperCase()&&/[A-Z]{3}/.test(t);};
     var part=function(ci){var out="";cv.rows.forEach(function(r){if(!r)return;var t=r[ci],v=r[ci+1];if(t===""&&v==="")return;
       if(isHd(t,v)){out+='<tr><th colspan="2">'+esc(t)+'</th></tr>';return;}
