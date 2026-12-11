@@ -64,6 +64,10 @@ function doGet(e) {
       return json_({ ok: true, state: boardWithCalendar_() });
     }
     if (action === 'ping') return json_({ ok: true });
+    if (action === 'welded') {
+      if (!codeOk_(e.parameter.code)) return json_({ ok: false, error: 'code' });
+      return json_(weldedList_());
+    }
     if (action === 'vapid') return json_({ ok: true, key: PropertiesService.getScriptProperties().getProperty('dev_vapidPublic') || '' });
     return json_({ ok: false, error: 'unknown action' });
   } catch (err) {
@@ -162,6 +166,93 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   }
+}
+
+/* ---------- Welded: cut sheets Ian has signed off in Shop Welds, with each one's Cover sheet ---------- */
+// Shop Welds moves a finished sheet into this folder and writes {"at":…,"by":…} in the file's description.
+const WELDED_FOLDER_ID = '1jTdXUWhfMQjjw9BntZrSkpUSpcLk-sMv';   // Ridgeway › Departments › Railings › Completed
+const WELDED_DAYS = 50;                                         // same window Shop Cuts / Shop Welds show
+const COVER_PER_CALL = 6;                                       // Cover sheets read per request (each workbook is ~1 MB); the app asks again for the rest
+function weldedList_() {
+  const cut = Date.now() - WELDED_DAYS * 864e5, out = [];
+  const files = DriveApp.getFolderById(WELDED_FOLDER_ID).getFiles();
+  while (files.hasNext()) {
+    const f = files.next(), name = f.getName();
+    if (!/\.xls[xm]$/i.test(name) || /^~\$/.test(name)) continue;
+    let done = {}; try { done = JSON.parse(String(f.getDescription() || '').replace(/^[^{]*/, '') || '{}'); } catch (x) {}
+    const at = Number(done.at) || f.getLastUpdated().getTime();
+    if (at < cut) continue;
+    out.push({ id: f.getId(), name: name.replace(/\.xls[xm]$/i, ''), at: at, by: String(done.by || ''), updated: f.getLastUpdated().getTime(), f: f });
+  }
+  out.sort((a, b) => b.at - a.at);
+  const store = coverStore_(), keep = {}; let read = 0, more = 0, dirty = false;
+  out.forEach(x => {
+    const c = store[x.id];
+    if (c && c.u === x.updated && c.v === 3) x.cover = c.cover;
+    else if (read < COVER_PER_CALL) { try { x.cover = readCover_(x.f); } catch (err) { x.cover = { error: String(err && err.message || err) }; } store[x.id] = { u: x.updated, v: 3, cover: x.cover }; read++; dirty = true; }
+    else more++;
+    keep[x.id] = 1; delete x.f;
+  });
+  Object.keys(store).forEach(k => { if (!keep[k]) { delete store[k]; dirty = true; } });
+  if (dirty) saveCoverStore_(store);
+  return { ok: true, sheets: out, more: more };
+}
+// Cover sheets already read, kept in a small JSON file next to the board data so each workbook is only opened once
+function coverFile_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('COVER_FILE_ID');
+  if (id) { try { return DriveApp.getFileById(id); } catch (x) {} }
+  const f = DriveApp.createFile('Crew Job Board - cover sheets.json', '{}', 'application/json');
+  props.setProperty('COVER_FILE_ID', f.getId()); return f;
+}
+function coverStore_() { try { return JSON.parse(coverFile_().getBlob().getDataAsString() || '{}'); } catch (x) { return {}; } }
+function saveCoverStore_(st) { coverFile_().setContent(JSON.stringify(st)); }
+// Reads the COVER tab straight out of the .xlsx (values Excel saved), columns A–E
+function readCover_(file) {
+  const parts = Utilities.unzip(file.getBlob().setContentType('application/zip')), byName = {};
+  parts.forEach(b => { byName[b.getName()] = b; });
+  const txt = n => byName[n] ? byName[n].getDataAsString('UTF-8') : '';
+  const wb = txt('xl/workbook.xml'), rel = txt('xl/_rels/workbook.xml.rels');
+  const sheetPath = nm => {
+    const m = wb.match(new RegExp('<sheet\\b[^>]*name="' + nm + '"[^>]*r:id="([^"]+)"')) || wb.match(new RegExp('<sheet\\b[^>]*r:id="([^"]+)"[^>]*name="' + nm + '"'));
+    if (!m) return '';
+    const t = (rel.match(new RegExp('Id="' + m[1] + '"[^>]*Target="([^"]+)"')) || rel.match(new RegExp('Target="([^"]+)"[^>]*Id="' + m[1] + '"')) || [])[1];
+    return t ? (t.indexOf('/') === 0 ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '')) : '';
+  };
+  const path = sheetPath('COVER');
+  if (!path) throw new Error('no COVER tab');
+  const ss = [], sst = txt('xl/sharedStrings.xml');
+  (sst.match(/<si>[\s\S]*?<\/si>/g) || []).forEach(si => { ss.push((si.match(/<t[^>]*>[\s\S]*?<\/t>/g) || []).map(x => x.replace(/<[^>]+>/g, '')).join('')); });
+  const un = v => String(v).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const rows = [], sx = txt(path);
+  (sx.match(/<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => {
+    const ref = (c.match(/\br="([A-Z]+)(\d+)"/) || []); if (!ref[1]) return;
+    const col = ref[1].charCodeAt(0) - 65, row = +ref[2]; if (ref[1].length > 1 || col > 4 || row > 40) return;
+    const type = (c.match(/\bt="([^"]+)"/) || [])[1] || '', v = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1], is = (c.match(/<is>[\s\S]*?<\/is>/) || [])[0];
+    let val = null;
+    if (type === 's' && v != null) val = ss[+v];
+    else if (type === 'inlineStr' && is) val = (is.match(/<t[^>]*>[\s\S]*?<\/t>/g) || []).map(x => x.replace(/<[^>]+>/g, '')).join('');
+    else if (type === 'b' && v != null) val = v === '1' ? 'Yes' : 'No';
+    else if (v != null) val = type === 'str' || type === 'e' ? v : Number(v);
+    if (val === null || val === '') return;
+    if (typeof val === 'string') val = un(val).trim(); if (val === '') return;
+    (rows[row - 1] = rows[row - 1] || [])[col] = val;
+  });
+  const grid = rows.map(r => r ? Array.from({ length: 5 }, (_, i) => r[i] == null ? '' : r[i]) : null);
+  // total rails = rail tags typed on the INPUT tab (rows 20–119, column A)
+  let rails = 0; const ip = sheetPath('INPUT'), ix = ip ? txt(ip) : '';
+  (ix.match(/<c\b[^>]*?\br="A(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => { const r = +(c.match(/\br="A(\d+)"/) || [])[1]; if (r >= 20 && r <= 119 && /<v>[\s\S]*?\S[\s\S]*?<\/v>|<t[^>]*>\s*\S/.test(c)) rails++; });
+  // angled corners: the SLEEVES tab lists each one (A "322.1 Left/322.2 Right", B angle, C saw cut) from row 4
+  const angles = {}; let angled = 0; const sp2 = sheetPath('SLEEVES'), sx2 = sp2 ? txt(sp2) : '', cells = {};
+  (sx2.match(/<c\b[^>]*?\br="[ABC]\d+"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => {
+    const ref = c.match(/\br="([ABC])(\d+)"/), row = +ref[2]; if (row < 4 || row > 200) return;
+    const type = (c.match(/\bt="([^"]+)"/) || [])[1] || '', v = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+    if (v == null) return;
+    (cells[row] = cells[row] || {})[ref[1]] = type === 's' ? ss[+v] : type === 'str' ? un(v) : Number(v);
+  });
+  Object.keys(cells).forEach(r => { const c = cells[r]; if (typeof c.A !== 'string' || c.A.indexOf('/') < 0 || typeof c.B !== 'number') return;
+    angled++; const k = String(Math.round(c.B * 100) / 100); (angles[k] = angles[k] || { angle: c.B, saw: typeof c.C === 'number' ? c.C : null, n: 0 }).n++; });
+  const lab = (l) => { for (let r = 0; r < grid.length; r++) if (grid[r]) for (let c = 0; c < 4; c++) if (String(grid[r][c]).toLowerCase() === l) return grid[r][c + 1]; return ''; };
+  return { colour: String(lab('colour') || ''), job: String(lab('job') || ''), rails: rails, angled: angled, angles: Object.keys(angles).map(k => angles[k]).sort((a, b) => a.angle - b.angle), rows: grid };
 }
 
 /* ---------- storage (one JSON file in your Drive) ---------- */
