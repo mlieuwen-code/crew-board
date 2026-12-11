@@ -450,19 +450,21 @@ html[data-theme=xmas] .top .brand::after{content:"🎄";font-size:26px;line-heig
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .cjrv .site,.cjrv .dcard,.cjrv .wgrp{animation:cjrv .3s ease-out both}
 @keyframes cjrv{from{opacity:0;transform:translateY(8px);filter:blur(3px)}}
-.stmenu{display:inline-block;max-width:100%;border-radius:14px;background:var(--line);transition:background .2s}
-.stmenu.open{background:var(--card);box-shadow:0 10px 26px -12px #0006,0 0 0 2px var(--accent)}
-.stbtn{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-align:left;cursor:pointer}
-.stbtn svg{flex:none;width:18px;height:18px;transition:transform .25s ease-out}
+.stmenu{border-bottom:2px solid var(--line);margin:0 0 6px}
+.stbtn{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-align:left;cursor:pointer}
+.stbtn span{flex:1}
+.stbtn svg{flex:none;width:20px;height:20px;color:var(--muted);transition:transform .25s ease-out}
 .stmenu.open .stbtn svg{transform:rotate(180deg)}
-.stwrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .15s ease-in}
-.stmenu.open .stwrap{grid-template-rows:1fr;transition:grid-template-rows .25s ease-out}
-.stlist{overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:0 6px}
-.stmenu.open .stlist{padding-bottom:6px}
-.stopt{min-height:48px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-weight:700;text-align:left;padding:0 12px;cursor:pointer;opacity:0;transform:translateY(-6px);transition:opacity .12s,transform .15s}
-.stopt:hover{background:var(--line)}
-.stmenu.open .stopt{opacity:1;transform:none;transition:opacity .2s .05s,transform .25s .05s ease-out}
-@media(prefers-reduced-motion:reduce){.sk,.cjrv .site,.cjrv .dcard,.cjrv .wgrp{animation:none}.stwrap,.stopt,.stbtn svg,.stmenu{transition:none}}
+.stwrap,.stsub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .15s ease-in}
+.stmenu.open .stwrap,.stsub.open{grid-template-rows:1fr;transition:grid-template-rows .25s ease-out}
+.stlist,.stin{overflow:hidden;display:flex;flex-direction:column}
+.stin{padding-left:18px}
+.stopt{display:flex;align-items:center;min-height:48px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;font-weight:700;text-align:left;padding:0 4px;cursor:pointer}
+.stopt.sm{font-weight:600}
+.stopt .stch{margin-left:auto;font-size:24px;color:var(--muted);transition:transform .2s}
+.stopt[aria-expanded=true] .stch{transform:rotate(90deg)}
+.stother{display:flex;gap:8px;padding:8px 0 10px;border-top:1px solid var(--line)}.stother input{flex:1;min-width:0}
+@media(prefers-reduced-motion:reduce){.sk,.cjrv .site,.cjrv .dcard,.cjrv .wgrp{animation:none}.stwrap,.stsub,.stbtn svg,.stopt .stch{transition:none}}
 </style>
 <style>
 #cb-splash{position:fixed;inset:0;z-index:2147483000;cursor:pointer;transition:opacity .35s ease}
@@ -676,7 +678,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.11-4";
+var APP_VERSION="2026.12.11-5";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -1070,10 +1072,18 @@ function markBox(x){
   return stMenu(x,h)+'</div>';
 }
 var SOPT=[["shop","🏭 In the shop","markReady"],["paint","🎨 At paint","markPaint"],["back","↩ Back from paint","markBackPick"],["done","🏁 Installed &amp; finished","markInst"]];
-/* the status line is a button that opens into the list of statuses */
-function stMenu(x,h){var st=wStat(x),id=esc(x.id);
+/* the status line is a button that drops down in place into the statuses; paint shop and location are picked right in the list, no pop-ups */
+function stMenu(x,h){var st=wStat(x),id=esc(x.id),used={};PAINT_SHOPS.forEach(function(s2){used[s2]=1;});(WELD&&WELD.sheets||[]).forEach(function(s2){if(s2.mark&&s2.mark.shop)used[s2.mark.shop]=1;});
+  var sub=function(k,lab,rows){return '<button type="button" class="stopt" data-a="stSub" aria-expanded="false">'+lab+'<span class="stch">›</span></button><div class="stsub" data-k="'+k+'"><div class="stin">'+rows+'</div></div>';};
+  var opts={shop:'<button type="button" class="stopt" data-a="markReady" data-id="'+id+'">🏭 In the shop</button>',
+    paint:sub("paint",'🎨 At paint · which shop?',Object.keys(used).map(function(s2){return '<button type="button" class="stopt sm" data-a="markShop" data-id="'+id+'" data-shop="'+esc(s2)+'">'+esc(s2)+'</button>';}).join("")+'<div class="stother"><input id="shop-in" placeholder="Another shop"><button type="button" class="btn sm" data-a="markShop" data-id="'+id+'" data-shop="">Save</button></div>'),
+    back:sub("back",'↩ Back from paint · where is it?',BACK_LOCS.map(function(l){return '<button type="button" class="stopt sm" data-a="markBack" data-id="'+id+'" data-loc="'+esc(l)+'">'+esc(l)+'</button>';}).join("")),
+    done:'<button type="button" class="stopt" data-a="markInst" data-id="'+id+'">🏁 Installed &amp; finished</button>'};
   return h.replace(/^<div class="markbox"><b>([\s\S]*?)<\/b>/,function(_m,lab){return '<div class="markbox"><div class="stmenu"><button type="button" class="stbtn" data-a="stMenu" aria-expanded="false"><span>'+lab+'</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="stwrap"><div class="stlist">'+
-    SOPT.filter(function(o){return o[0]!==st;}).map(function(o){return '<button type="button" class="stopt" data-a="'+o[2]+'" data-id="'+id+'">'+o[1]+'</button>';}).join("")+'</div></div></div>';});}
+    ["shop","paint","back","done"].filter(function(k){return k!==st;}).map(function(k){return opts[k];}).join("")+'</div></div></div>';});}
+/* a Sent to paint / Back from paint button in a cover sheet opens the status list right there, on that choice */
+function stOpen(b,k){var mb=b.closest(".markbox"),sm=mb&&mb.querySelector(".stmenu"),sb=sm&&sm.querySelector('.stsub[data-k="'+k+'"]');if(!sb)return false;
+  sm.classList.add("open");sm.querySelector(".stbtn").setAttribute("aria-expanded","true");sb.classList.add("open");sb.previousElementSibling.setAttribute("aria-expanded","true");return true;}
 function shopPick(id){
   var idl=String(id).split(","),x=wFind(idl[0]);if(!x)return;var many=idl.length>1;var used={};PAINT_SHOPS.forEach(function(s2){used[s2]=1;});(WELD.sheets||[]).forEach(function(s2){if(s2.mark&&s2.mark.shop)used[s2.mark.shop]=1;});
   openModal('<div class="mtop"><button type="button" class="mclose" data-a="'+(many?'close':'cover')+'" data-id="'+esc(id)+'" aria-label="Back">✕</button></div><h2 style="padding-right:48px">Which paint shop?</h2><p style="margin:0 0 12px;color:var(--muted);font-weight:600">'+(many?esc(wJob(x).n)+' · all '+idl.length+' sheets':esc(x.name))+'</p>'+
@@ -1515,13 +1525,14 @@ document.addEventListener("click",function(e){
   case "editJob":jobForm(job(b.getAttribute("data-id")),false);break;
   case "jobBack":itemForm();break;
   case "coverTab":coverTab=b.getAttribute("data-v");try{localStorage.setItem("cjb-covertab",coverTab);}catch(x){}render();break;
-  case "markBackPick":locPick(b.getAttribute("data-id"));break;
+  case "markBackPick":if(stOpen(b,"back"))break;locPick(b.getAttribute("data-id"));break;
+  case "stSub":var sbx=b.nextElementSibling;if(sbx){var sbo=!sbx.classList.contains("open");sbx.classList.toggle("open",sbo);b.setAttribute("aria-expanded",sbo);}break;
   case "stMenu":var smn=b.closest(".stmenu");if(smn){var so=!smn.classList.contains("open");smn.classList.toggle("open",so);b.setAttribute("aria-expanded",so);}break;
   case "markReady":setMark(b.getAttribute("data-id"),"ready");break;
   case "markBack":var bids=b.getAttribute("data-id").split(","),loc="loc:"+b.getAttribute("data-loc");if(bids.length>1)setMarks(bids,"done","",loc);else setMark(bids[0],"done","",loc);break;
   case "coverBy":coverBy=b.getAttribute("data-v");try{localStorage.setItem("cjb-coverby",coverBy);}catch(x){}render();break;
   case "showDone":showDone=!showDone;render();break;
-  case "markPaint":shopPick(b.getAttribute("data-id"));break;
+  case "markPaint":if(stOpen(b,"paint"))break;shopPick(b.getAttribute("data-id"));break;
   case "markShop":var shp=b.getAttribute("data-shop")||((document.getElementById("shop-in")||{}).value||"").trim();if(!shp){toast("Type the shop name");return;}var sids=b.getAttribute("data-id").split(",");if(sids.length>1)setMarks(sids,"paint",shp);else setMark(sids[0],"paint",shp);break;
   case "markInst":var iids=b.getAttribute("data-id").split(",");if(iids.length>1)setMarks(iids,"done","","installed");else setMark(iids[0],"done","","installed");break;
   case "markDone":setMark(b.getAttribute("data-id"),"done");break;
