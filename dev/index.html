@@ -1093,15 +1093,12 @@ function wColour(x){if(x.cover&&x.cover.colour)return x.cover.colour;var j=match
 /* which job a cover sheet belongs to: the matching jobsite, or else the Job on its Cover, or else the first word of the sheet name */
 function wJob(x){var cj=x.cover&&x.cover.job||"";var j=matchJob(cj)||matchJob(x.name);if(j)return {k:"j:"+j.id,n:j.name};var n=cj||String(x.name).split(/[\s\-]+/)[0];return {k:"n:"+n.toLowerCase(),n:n};}
 function wSheetsFor(x){var k=wJob(x).k;return (WELD&&WELD.sheets||[]).filter(function(s){return wJob(s).k===k;});}
+/* small parts that go to paint on their own (Matt, Dec 10): drop-on sleeves, top clips, loose 90° corners.
+   Read from the Cover's Fab Parts lines that are those parts; everything else there is already on the rail. */
+var PAINT_PARTS=[[/^loose corners/i,"Loose 90° corners"],[/^loose clips/i,"Top clips"]];   /* drop-on sleeves: not on the Cover yet */
 function smallParts(cv){
-  /* small parts that go to paint on their own: the loose brackets from the Cover's BRACKETS list.
-     Not Fab Parts (on the rail), not plates or weld-on flanges (welded on), not neoprene gaskets. */
-  var sp=[],inB=false;if(!cv||!cv.rows)return sp;
-  cv.rows.forEach(function(r){if(!r)return;var t=String(r[0]||""),v=r[1];
-    if(/^brackets$/i.test(t)){inB=true;return;}if(!inB)return;
-    if(t&&(v===""||v==null)&&t===t.toUpperCase()&&/[A-Z]{3}/.test(t)){inB=false;return;}
-    if(!t||/^item$/i.test(t)||/weld on|gasket|^plates|picket|stick/i.test(t))return;
-    if(typeof v==="number"&&v>0)sp.push([t.replace(/\s*\(screw-on\)/i,""),v]);});
+  var sp=[];if(!cv||!cv.rows)return sp;
+  PAINT_PARTS.forEach(function(pp){cv.rows.forEach(function(r){if(!r)return;var t=String(r[3]||"").trim(),v=r[4];if(pp[0].test(t)&&typeof v==="number"&&v>0)sp.push([pp[1],v]);});});
   return sp;}
 function wFromJob(x){return !(x.cover&&x.cover.colour)&&!!wColour(x);}
 function renderWelded(){
