@@ -229,7 +229,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .wgh{display:flex;align-items:center;gap:12px;padding:12px 14px 8px}.wgh .wtx{flex:1;min-width:0}.wgh .wtx b{display:block;font-size:19px}.wgh .wtx span{color:var(--muted);font-weight:600;font-size:15px}
 .wline{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);padding:10px 14px 10px 60px;cursor:pointer}
 .wline .wl{flex:1;min-width:0}.wline .wl b{display:block;font-size:17px}.wline .wl>span{color:var(--muted);font-weight:600;font-size:14px}.wline .chev{font-size:24px;color:var(--muted)}.wline:active{background:rgba(127,127,127,.12)}
-.wgrp.isdone .wline{padding-left:14px}.wdayh .csw{vertical-align:-3px}.donetog{display:block;margin:14px auto 8px}
+.wgrp.isdone .wline{padding-left:14px}.wdayh .csw{vertical-align:-3px}.wdayh.shoph{font-size:18px;color:var(--ink);margin-top:20px}.donetog{display:block;margin:14px auto 8px}
 .markbox{border:2px solid var(--accent);border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:16px}.markbox .mwhen{color:var(--muted);font-weight:600}.markbox .mnote{margin:4px 0 0;color:var(--muted);font-size:14px}
 .mrow2{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.shoplist{display:flex;flex-wrap:wrap;gap:8px}.shoplist .btn{font-size:18px;padding:12px 18px}
 .mtop{position:sticky;top:0;height:0;display:flex;justify-content:flex-end;z-index:3}.mclose{width:46px;height:46px;margin:-4px -6px 0 0;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
@@ -1056,11 +1056,11 @@ function wRow(x,dateLine){var c=wColour(x);return '<button type="button" class="
 /* job name comes from the Job cell on the cover sheet; the sheet line shows what's left of the file title */
 function wLabel(x){var t=String(x.name||"").trim(),jn=wJob(x).n,cj=x.cover&&x.cover.job||"";[cj,jn].forEach(function(p2){if(p2&&t.toLowerCase().indexOf(p2.toLowerCase())===0)t=t.slice(p2.length).replace(/^[\s\-–—:,.]+/,"");});return t||"Cut sheet";}
 function wRails(x){return x.cover&&typeof x.cover.rails==="number"?x.cover.rails:0;}
-function wLine(x,o){var r=wRails(x),meta=[];if(o.col)meta.push(esc(wColour(x)||"no colour"));if(r)meta.push(r+" rails");if(o.date)meta.push(mDate(x.at));
-  return '<button type="button" class="wline'+(x.mark&&x.mark.s==="done"?' isdone':'')+'" data-a="cover" data-id="'+esc(x.id)+'"><span class="wl"><b>'+(o.job?esc(wJob(x).n)+' · ':'')+esc(wLabel(x))+'</b><span>'+meta.join(" · ")+'</span>'+wBadge(x)+'</span><span class="chev">›</span></button>';}
+function wLine(x,o){var r=wRails(x),meta=[];if(o.col)meta.push(esc(wColour(x)||"no colour"));if(r)meta.push(r+" rails");if(o.date)meta.push(mDate(x.at));if(o.since&&x.mark){var dd=Math.floor((Date.now()-x.mark.at)/864e5);meta.push("there since "+mDate(x.mark.at)+(dd>0?" ("+dd+" day"+(dd===1?"":"s")+")":""));}
+  return '<button type="button" class="wline'+(x.mark&&x.mark.s==="done"?' isdone':'')+'" data-a="cover" data-id="'+esc(x.id)+'"><span class="wl"><b>'+(o.job?esc(wJob(x).n)+' · ':'')+esc(wLabel(x))+'</b><span>'+meta.join(" · ")+'</span>'+(o.since?'':wBadge(x))+'</span><span class="chev">›</span></button>';}
 function wGroup(title,sw,rows,o){var tr=0,cs={};rows.forEach(function(x){tr+=wRails(x);var c=wColour(x);if(c)cs[c]=1;});var cl=Object.keys(cs);
   var sub=(o.showCols?(cl.length?cl.map(esc).join(" + "):'<i>no colour set</i>')+' · ':'')+rows.length+' sheet'+(rows.length===1?'':'s')+(tr?' · '+tr+' rails':'');
-  var lo={date:o.date,job:o.job,col:o.showCols&&cl.length>1};
+  var lo={date:o.date,job:o.job,since:o.since,col:o.showCols&&cl.length>1};
   return '<div class="dcard wgrp"><div class="wgh"><span class="csw big" style="'+swStyle(sw)+'"></span><span class="wtx"><b>'+esc(title)+'</b><span>'+sub+'</span></span></div>'+rows.map(function(x){return wLine(x,lo);}).join("")+'</div>';}
 function groupBy(list,kf){var g={},ord=[];list.forEach(function(x){var kk=kf(x);if(!g[kk.k]){g[kk.k]={n:kk.n,rows:[]};ord.push(kk.k);}g[kk.k].rows.push(x);});return ord.map(function(kk){return g[kk];});}
 function renderWelded(){
@@ -1071,11 +1071,19 @@ function renderWelded(){
   var done=all.filter(function(x){return x.mark&&x.mark.s==="done";}),list=all.filter(function(x){return !(x.mark&&x.mark.s==="done");});
   var atPaint=list.filter(function(x){return x.mark&&x.mark.s==="paint";}).length;
   h+='<p class="hint">Everything finished in the shop in the last 50 days. Tap a sheet to open it or mark it at paint / done.'+(WELD.more?' <b>Reading '+WELD.more+' more…</b>':'')+'</p>';
-  h+='<div class="seg sm">'+[["date","Newest"],["job","By job"],["colour","By colour"]].map(function(t){return '<button class="tab'+(coverBy===t[0]?' on':'')+'" data-a="coverBy" data-v="'+t[0]+'">'+t[1]+'</button>';}).join("")+'</div>';
-  if(atPaint)h+='<p class="hint"><span class="pbadge">🎨 '+atPaint+' at paint</span></p>';
+  h+='<div class="seg sm">'+[["date","Newest"],["job","By job"],["colour","By colour"],["shop","🎨 At paint"]].map(function(t){return '<button class="tab'+(coverBy===t[0]?' on':'')+'" data-a="coverBy" data-v="'+t[0]+'">'+t[1]+'</button>';}).join("")+'</div>';
+  if(atPaint&&coverBy!=="shop")h+='<p class="hint"><button type="button" class="pbadge" data-a="coverBy" data-v="shop" style="border:0;font:inherit;font-weight:700;cursor:pointer">🎨 '+atPaint+' at paint ›</button></p>';
   if(!list.length)h+='<div class="empty">'+(ql?'Nothing matches “'+esc(q)+'”.':done.length?'Everything here is done.':'No cover sheets from the last 50 days.')+'</div>';
   var byJob=function(x){var jb=wJob(x);return {k:jb.k,n:jb.n};};
-  if(coverBy==="job"){
+  if(coverBy==="shop"){
+    var pl=list.filter(function(x){return x.mark&&x.mark.s==="paint";});
+    if(!pl.length&&list.length)h+='<div class="empty">Nothing is marked at a paint shop right now. Open a cover sheet and tap 🚚 Sent to paint.</div>';
+    var sg=groupBy(pl,function(x){var sh=x.mark.shop||"Paint (shop not set)";return {k:sh.toLowerCase(),n:sh};});
+    sg.sort(function(a,b){return b.rows.length-a.rows.length||a.n.localeCompare(b.n);});
+    sg.forEach(function(S){var tr=0;S.rows.sort(function(a,b){return a.mark.at-b.mark.at;});S.rows.forEach(function(x){tr+=wRails(x);});
+      h+='<h3 class="wdayh shoph">🎨 '+esc(S.n)+' · '+S.rows.length+' sheet'+(S.rows.length===1?'':'s')+(tr?' · '+tr+' rails':'')+'</h3>';
+      groupBy(S.rows,byJob).forEach(function(G){h+=wGroup(G.n,wColour(G.rows[0]),G.rows,{since:true,showCols:true});});});
+  }else if(coverBy==="job"){
     groupBy(list,byJob).forEach(function(G){h+=wGroup(G.n,wColour(G.rows[0]),G.rows,{date:true,showCols:true});});
   }else if(coverBy==="colour"){
     var cg=groupBy(list,function(x){var c=wColour(x);return {k:c.toLowerCase()||"~",n:c||"No colour set"};});
