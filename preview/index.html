@@ -921,7 +921,7 @@ function loadWelded(again){
   if(weldLoading||!apiReady())return;weldLoading=true;if(!again)weldTries=0;
   fetch(API_URL+"?action=welded"+cq()+"&t="+Date.now()).then(function(r){return r.json();}).then(function(r){
     weldLoading=false;if(r&&r.error==="code"){needCode();return;}if(!r||!r.ok)throw new Error(r&&r.error||"error");
-    WELD={at:Date.now(),sheets:r.sheets||[],more:r.more||0};weldErr="";try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
+    WELD={at:Date.now(),sheets:r.sheets||[],more:r.more||0};weldErr="";applyPend();try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
     if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)render();
     if(WELD.more&&weldTries++<15)setTimeout(function(){loadWelded(true);},300);
   }).catch(function(){weldLoading=false;weldErr=navigator.onLine===false?"offline":"error";if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)render();});
@@ -1004,12 +1004,21 @@ function shopPick(id){
     '<div style="margin-top:12px"><label>Another shop</label><input id="shop-in" placeholder="Shop name"></div><div class="mrow"><button class="btn ghost" data-a="cover" data-id="'+esc(id)+'">Cancel</button><button class="btn pri" data-a="markShop" data-id="'+esc(id)+'" data-shop="">Save</button></div>');
 }
 function wFind(id){return (WELD&&WELD.sheets||[]).filter(function(s2){return s2.id===id;})[0];}
+/* marks saved on this phone win over a list refresh that was already on its way (Apps Script is slow) */
+var pendMark={};
+function applyPend(){var now=Date.now();Object.keys(pendMark).forEach(function(id){var pm=pendMark[id];if(now-pm.t>120000){delete pendMark[id];return;}var x=wFind(id);if(x)x.mark=pm.m;});}
+function markRefresh(id){if(!modalEl.hidden&&modalEl.querySelector('.markbox [data-id="'+id+'"]'))coverModal(id);if(view==="jobs"&&jobsBy==="welded")render();try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}}
 function setMark(id,status,shop){
-  var x=wFind(id);if(!x)return;var old=x.mark;
-  x.mark=status==="ready"?null:{s:status,shop:shop||(old&&old.shop)||"",at:Date.now()};
-  try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
-  coverModal(id);if(view==="jobs")render();
-  post({action:"coverMark",id:id,status:status,shop:shop||""}).then(function(r){if(!r||!r.ok){x.mark=old;coverModal(id);toast(r&&r.error==="code"?"Enter the crew code first":"Couldn’t save — try again");}else toast(status==="paint"?"Marked at "+(x.mark.shop||"paint"):status==="done"?"Done — hidden from the list":"Put back");}).catch(function(){x.mark=old;coverModal(id);toast("No signal — not saved");});
+  var x=wFind(id);if(!x)return;var old=x.mark||null;
+  var nm=status==="ready"?null:{s:status,shop:shop||(old&&old.shop)||"",at:Date.now()};
+  x.mark=nm;pendMark[id]={m:nm,t:Date.now()};
+  coverModal(id);if(view==="jobs")render();try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
+  function undo(msg){if(pendMark[id]&&pendMark[id].m===nm){delete pendMark[id];var y=wFind(id);if(y)y.mark=old;markRefresh(id);}toast(msg);}
+  post({action:"coverMark",id:id,status:status,shop:shop||""}).then(function(r){
+    if(!r||!r.ok)return undo(r&&r.error==="code"?"Enter the crew code first":r&&r.error==="unknown action"?"Paint tracking isn’t switched on yet — not saved":"Couldn’t save — try again");
+    if(pendMark[id]&&pendMark[id].m===nm)pendMark[id].t=Date.now();
+    toast(status==="paint"?"Marked at "+(nm.shop||"paint"):status==="done"?"Done — hidden from the list":"Put back");
+  }).catch(function(){undo("No signal — not saved");});
 }
 function fmtDeg(v){return (Math.round(v*100)/100)+'°';}
 function fmtIn(v){if(typeof v!=="number"||Math.round(v)===v)return v;var w=Math.floor(v),n=Math.round((v-w)*16);if(n===16){w++;n=0;}if(!n)return w;var dd=16;while(n%2===0&&dd>1){n/=2;dd/=2;}return (w?w+" ":"")+n+"/"+dd;}
