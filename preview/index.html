@@ -181,7 +181,11 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .csw{display:inline-block;width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(0,0,0,.25);vertical-align:-3px;flex:none}
 .cchip2{display:inline-flex;align-items:center;gap:5px;margin:2px 12px 2px 0;white-space:nowrap}.cchip2 i{font-style:normal;color:var(--muted)}
 .colp{display:block}.colrows{display:flex;flex-direction:column;gap:6px}.colrow{display:flex;align-items:center;gap:6px}.colrow input{flex:1.3;min-width:0}.colrow .j-cc{flex:1}
-.seg{display:flex;gap:8px;margin:0 0 12px}.seg .tab{flex:1}
+.seg{display:flex;gap:8px;margin:0 0 12px}.seg .tab{flex:1;padding-left:4px;padding-right:4px}
+.wrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;margin-bottom:8px}.wrow .wtx{flex:1;min-width:0}.wrow .wtx b{display:block;font-size:18px}.wrow .wtx span{color:var(--muted);font-weight:600;font-size:15px}.wrow .chev{font-size:28px;color:var(--muted)}
+.wdayh{margin:16px 4px 8px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.covgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}@media(max-width:600px){.covgrid{grid-template-columns:1fr;gap:4px}}table.cover{border-collapse:collapse;width:100%;font-size:15px}table.cover td,table.cover th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.cover td:nth-child(2),table.cover td:nth-child(5){font-weight:700;white-space:nowrap}table.cover th{font-size:13px;letter-spacing:.04em;color:var(--muted);padding-top:12px}table.cover td.gap{border:0;width:10px}table.cover td.hi{background:#FFD43B;color:#1A1714}
+.hint{color:var(--muted);font-size:15px;margin:0 0 8px}
 .colhd{display:flex;align-items:center;gap:10px;font-size:20px;margin-bottom:6px}.colhd small{margin-left:auto;color:var(--muted);font-size:14px;font-weight:600}
 .csw.big{width:30px;height:30px;border-width:2px}
 .colrowv{padding:8px 0;border-top:1px solid var(--line);font-size:16px}.colrowv div{color:var(--muted);font-size:14px;font-weight:600}.colrowv .rt{font-weight:500}.colrowv.nocol{color:var(--muted);font-weight:600}
@@ -862,9 +866,10 @@ function renderWeek(){
 var jobsBy="sites";try{jobsBy=localStorage.getItem("cjb-jobsby")||"sites";}catch(e){}
 function renderJobs(){
   var h='<div class="nav"><h1>Jobsites<small>'+state.jobs.length+' sites · addresses, contacts, access and colours</small></h1>'+(editing()?'<button class="btn pri" data-a="addJob">+ Add jobsite</button>':'')+'</div>';
-  h+='<div class="seg"><button class="tab'+(jobsBy!=="colours"?' on':'')+'" data-a="jobsBy" data-v="sites">📍 Sites</button><button class="tab'+(jobsBy==="colours"?' on':'')+'" data-a="jobsBy" data-v="colours">🎨 Colours</button></div>';
-  h+='<input class="search" id="jq" placeholder="'+(jobsBy==="colours"?'Search a colour or job…':'Search jobsites…')+'" value="'+esc(q)+'">';
+  h+='<div class="seg"><button class="tab'+(jobsBy!=="colours"?' on':'')+'" data-a="jobsBy" data-v="sites">📍 Sites</button><button class="tab'+(jobsBy==="colours"?' on':'')+'" data-a="jobsBy" data-v="colours">🎨 Colours</button><button class="tab'+(jobsBy==="welded"?' on':'')+'" data-a="jobsBy" data-v="welded">🔥 Welded</button></div>';
+  h+='<input class="search" id="jq" placeholder="'+(jobsBy==="colours"?'Search a colour or job…':jobsBy==="welded"?'Search a job, sheet or colour…':'Search jobsites…')+'" value="'+esc(q)+'">';
   if(jobsBy==="colours")return h+renderColours();
+  if(jobsBy==="welded")return h+renderWelded();
   var ql=q.trim().toLowerCase();
   var list=state.jobs.filter(function(j){return !ql||(j.name+" "+(j.builder||"")+" "+(j.address||"")+" "+(j.notes||"")).toLowerCase().indexOf(ql)>-1;}).sort(function(a,b){return a.name.localeCompare(b.name);});
   h+='<div class="dir">';
@@ -892,6 +897,48 @@ function renderColours(){
   var nn=none.filter(function(j){return !ql||j.name.toLowerCase().indexOf(ql)>-1;});
   if(nn.length)h+='<div class="dcard"><div class="colhd"><span class="csw big" style="'+swStyle("")+'"></span><b>No colour set yet</b><small>'+nn.length+'</small></div><div class="colrowv nocol">'+nn.map(function(j){return esc(j.name);}).sort().join(" · ")+'</div>'+(editing()?'<p style="margin:8px 0 0;color:var(--muted)">Set colours under Sites → Edit.</p>':'')+'</div>';
   return h+'</div>';
+}
+/* Welded: cut sheets signed off in Shop Welds (last 50 days), newest first, with the colour off each sheet's Cover. Tap one to see its Cover sheet. */
+var WELD=null,weldLoading=false,weldErr="",weldTries=0;
+try{WELD=JSON.parse(localStorage.getItem("cjb-welded")||"null");}catch(e){}
+function loadWelded(again){
+  if(weldLoading||!apiReady())return;weldLoading=true;if(!again)weldTries=0;
+  fetch(API_URL+"?action=welded"+cq()+"&t="+Date.now()).then(function(r){return r.json();}).then(function(r){
+    weldLoading=false;if(r&&r.error==="code"){needCode();return;}if(!r||!r.ok)throw new Error(r&&r.error||"error");
+    WELD={at:Date.now(),sheets:r.sheets||[],more:r.more||0};weldErr="";try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
+    if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)render();
+    if(WELD.more&&weldTries++<15)setTimeout(function(){loadWelded(true);},300);
+  }).catch(function(){weldLoading=false;weldErr=navigator.onLine===false?"offline":"error";if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)render();});
+}
+function wColour(x){if(x.cover&&x.cover.colour)return x.cover.colour;var j=matchJob(x.cover&&x.cover.job||x.name);var c=j?jobCols(j):[];return c.length?c[0].c:"";}
+function renderWelded(){
+  if(!WELD||Date.now()-WELD.at>60000)setTimeout(loadWelded,0);
+  var ql=q.trim().toLowerCase(),h='';
+  if(!WELD)return h+'<div class="empty">'+(weldErr?'Couldn’t load the welded sheets. Tap 🔥 Welded again to retry.':'Loading the welded sheets…')+'</div>';
+  var list=WELD.sheets.filter(function(x){return !ql||(x.name+" "+wColour(x)+" "+(x.by||"")).toLowerCase().indexOf(ql)>-1;});
+  h+='<p class="hint">Sheets signed off as welded in the last 50 days, newest first. Tap one to see its Cover sheet.'+(WELD.more?' <b>Reading '+WELD.more+' more…</b>':'')+'</p>';
+  if(!list.length)h+='<div class="empty">'+(ql?'Nothing matches “'+esc(q)+'”.':'Nothing welded in the last 50 days.')+'</div>';
+  var lastDay="";
+  list.forEach(function(x){var d=new Date(x.at),dk=key(d),c=wColour(x);
+    if(dk!==lastDay){lastDay=dk;h+='<h3 class="wdayh">'+(dk===realToday()?'Today':dk===addDays(realToday(),-1)?'Yesterday':DN[d.getDay()]+', '+MN[d.getMonth()]+' '+d.getDate())+'</h3>';}
+    h+='<button type="button" class="dcard wrow" data-a="cover" data-id="'+esc(x.id)+'"><span class="csw big" style="'+swStyle(c)+'"></span><span class="wtx"><b>'+esc(x.name)+'</b><span>'+(c?esc(c):'<i>colour not on the sheet</i>')+(x.by?' · welded by '+esc(x.by):'')+'</span></span><span class="chev">›</span></button>';});
+  return h;
+}
+function fmtIn(v){if(typeof v!=="number"||Math.round(v)===v)return v;var w=Math.floor(v),n=Math.round((v-w)*16);if(n===16){w++;n=0;}if(!n)return w;var dd=16;while(n%2===0&&dd>1){n/=2;dd/=2;}return (w?w+" ":"")+n+"/"+dd;}
+function coverModal(id){
+  var x=(WELD&&WELD.sheets||[]).filter(function(s){return s.id===id;})[0];if(!x)return;
+  var c=wColour(x),cv=x.cover||{},h='<h2>'+esc(x.name)+'</h2><p style="margin:0 0 10px;color:var(--muted);font-weight:600"><span class="csw" style="'+swStyle(c)+'"></span> '+esc(c||"No colour on the sheet")+' · welded '+new Date(x.at).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+(x.by?' by '+esc(x.by):'')+'</p>';
+  if(cv.error||!cv.rows)h+='<div class="empty">'+(cv.error?'Couldn’t read the Cover sheet ('+esc(cv.error)+').':'The Cover sheet is still being read. Try again in a moment.')+'</div>';
+  else{
+    var isHd=function(t,v){return t!==""&&(v===""||v==null)&&String(t)===String(t).toUpperCase()&&/[A-Z]{3}/.test(t);};
+    var part=function(ci){var out="";cv.rows.forEach(function(r){if(!r)return;var t=r[ci],v=r[ci+1];if(t===""&&v==="")return;
+      if(isHd(t,v)){out+='<tr><th colspan="2">'+esc(t)+'</th></tr>';return;}
+      if(/^item$/i.test(t)&&/^qty$/i.test(v))return;
+      var big=/^(colour|post height|block height|job)$/i.test(t);
+      out+='<tr><td'+(big?' class="hi"':'')+'>'+esc(t)+'</td><td'+(big?' class="hi"':'')+'>'+esc(fmtIn(v))+(typeof v==="number"&&/height|standoff/i.test(t)&&v?'"':'')+'</td></tr>';});return out;};
+    h+='<div class="covgrid"><table class="cover">'+part(0)+'</table><table class="cover">'+part(3)+'</table></div>';}
+  h+='<div class="mrow"><span class="sp"></span><button class="btn pri" data-a="close">Done</button></div>';
+  openModal(h);
 }
 function renderCrew(){
   var h='<div class="nav"><h1>Crew<small>Names you can assign to sites</small></h1></div><div class="dir">';
@@ -1258,6 +1305,7 @@ document.addEventListener("click",function(e){
   case "addJob":jobForm(null,false);break;
   case "editJob":jobForm(job(b.getAttribute("data-id")),false);break;
   case "jobBack":itemForm();break;
+  case "cover":coverModal(b.getAttribute("data-id"));break;
   case "jobsBy":jobsBy=b.getAttribute("data-v");try{localStorage.setItem("cjb-jobsby",jobsBy);}catch(x){}render();break;
   case "addColRow":readJobForm();jobDraft.colours.push({a:"",c:""});var keepTop=modalEl.scrollTop;jobFormDraw();modalEl.scrollTop=keepTop;var rows=document.querySelectorAll(".j-ca");if(rows.length)rows[rows.length-1].focus();break;
   case "delColRow":readJobForm();jobDraft.colours.splice(+b.getAttribute("data-i"),1);if(!jobDraft.colours.length)jobDraft.colours=[{a:"",c:""}];var keepTop2=modalEl.scrollTop;jobFormDraw();modalEl.scrollTop=keepTop2;break;
