@@ -198,8 +198,8 @@ function weldedList_() {
   const store = coverStore_(), keep = {}; let read = 0, more = 0, dirty = false;
   out.forEach(x => {
     const c = store[x.id];
-    if (c && c.u === x.updated && c.v === 3) x.cover = c.cover;
-    else if (read < COVER_PER_CALL) { try { x.cover = readCover_(x.f); } catch (err) { x.cover = { error: String(err && err.message || err) }; } store[x.id] = { u: x.updated, v: 3, cover: x.cover }; read++; dirty = true; }
+    if (c && c.u === x.updated && c.v === 4) x.cover = c.cover;
+    else if (read < COVER_PER_CALL) { try { x.cover = readCover_(x.f); } catch (err) { x.cover = { error: String(err && err.message || err) }; } store[x.id] = { u: x.updated, v: 4, cover: x.cover }; read++; dirty = true; }
     else more++;
     keep[x.id] = 1; delete x.f;
   });
@@ -237,7 +237,7 @@ function readCover_(file) {
   const txt = n => byName[n] ? byName[n].getDataAsString('UTF-8') : '';
   const wb = txt('xl/workbook.xml'), rel = txt('xl/_rels/workbook.xml.rels');
   const sheetPath = nm => {
-    const m = wb.match(new RegExp('<sheet\\b[^>]*name="' + nm + '"[^>]*r:id="([^"]+)"')) || wb.match(new RegExp('<sheet\\b[^>]*r:id="([^"]+)"[^>]*name="' + nm + '"'));
+    const m = wb.match(new RegExp('<sheet\\b[^>]*name="' + nm + '"[^>]*r:id="([^"]+)"', 'i')) || wb.match(new RegExp('<sheet\\b[^>]*r:id="([^"]+)"[^>]*name="' + nm + '"', 'i'));   // COVER or Cover (screens)
     if (!m) return '';
     const t = (rel.match(new RegExp('Id="' + m[1] + '"[^>]*Target="([^"]+)"')) || rel.match(new RegExp('Target="([^"]+)"[^>]*Id="' + m[1] + '"')) || [])[1];
     return t ? (t.indexOf('/') === 0 ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '')) : '';
@@ -275,7 +275,16 @@ function readCover_(file) {
   });
   Object.keys(cells).forEach(r => { const c = cells[r]; if (typeof c.A !== 'string' || c.A.indexOf('/') < 0 || typeof c.B !== 'number') return;
     angled++; const k = String(Math.round(c.B * 100) / 100); (angles[k] = angles[k] || { angle: c.B, saw: typeof c.C === 'number' ? c.C : null, n: 0 }).n++; });
-  const lab = (l) => { for (let r = 0; r < grid.length; r++) if (grid[r]) for (let c = 0; c < 4; c++) if (String(grid[r][c]).toLowerCase() === l) return grid[r][c + 1]; return ''; };
+  const lab = (l) => { for (let r = 0; r < grid.length; r++) if (grid[r]) for (let c = 0; c < 4; c++) if (String(grid[r][c]).toLowerCase().replace(/:\s*$/, '').trim() === l) return grid[r][c + 1]; return ''; };
+  // privacy screens cover: labels in B, Rail to Wall / Wall to Wall / Total in C–E; screens counted from "Number of Screens", small parts listed under SMALL PARTS
+  if (grid.some(r => r && r.some(v => /privacy screens/i.test(String(v))))) {
+    let screens = null, inParts = false; const parts = [];
+    grid.forEach(r => { if (!r) return; const t = String(r[1] || '').trim(), tot = r[4];
+      if (/^number of screens$/i.test(t)) screens = typeof tot === 'number' ? tot : null;
+      if (/^small parts$/i.test(t)) { inParts = true; return; }
+      if (inParts && t && !/^total/i.test(t) && typeof tot === 'number') parts.push([t, tot]); });
+    return { kind: 'screens', colour: String(lab('colour') || ''), job: String(lab('job name') || lab('job') || ''), screens: screens, parts: parts, rows: grid };
+  }
   return { colour: String(lab('colour') || ''), job: String(lab('job') || ''), rails: rails, angled: angled, angles: Object.keys(angles).map(k => angles[k]).sort((a, b) => a.angle - b.angle), rows: grid };
 }
 
