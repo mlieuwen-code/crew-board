@@ -204,7 +204,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .dcard.fold{padding:0}
 .dcard.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:14px 16px;margin:0;-webkit-tap-highlight-color:transparent}
 .dcard.fold>summary::-webkit-details-marker{display:none}
-.dcard.fold>summary .fsum{flex:1;min-width:0}
+.dcard.fold>summary .jfsum{flex:1;min-width:0}
 .dcard.fold>summary .fchev{margin-left:6px;font-size:26px;line-height:1;color:var(--muted);transition:transform .15s}
 .dcard.fold[open]>summary .fchev{transform:rotate(90deg)}
 .dcard.fold>.fbody{padding:0 16px 14px}
@@ -902,7 +902,7 @@ function renderJobs(){
   h+='<div class="dir">';
   list.forEach(function(j){
     var ck="s:"+j.id,cs=jobCols(j);
-    h+='<details class="dcard fold" data-fk="'+esc(ck)+'"'+(OPENF[ck]||ql?' open':'')+'><summary><span class="fsum"><b>'+esc(j.name)+'</b>'+(j.builder?' <span class="bld">'+esc(j.builder)+'</span>':'')+'</span>'+cs.map(function(x){return '<span class="csw" style="'+swStyle(x.c)+'"></span>';}).join("")+'<span class="fchev">›</span></summary><div class="fbody">'+(j.address?'<p>📍 <a href="'+mapUrl(j.address)+'" target="_blank" rel="noopener">'+esc(j.address)+'</a></p>':'<p class="miss">No address yet</p>')+(j.contact?'<p>👷 '+phoneLinks(j.contact)+'</p>':'')+(colourLine(j)?'<p class="colp">🎨 '+colourLine(j)+'</p>':'')+(editing()&&railLine(j)?'<p>🛠 '+esc(railLine(j))+'</p>':'')+(j.access?'<p>🔑 '+esc(j.access)+'</p>':'')+(j.notes?'<p>'+esc(j.notes)+'</p>':'')+punchBlock(j);
+    h+='<details class="dcard fold" data-fk="'+esc(ck)+'"'+(OPENF[ck]||ql?' open':'')+'><summary><span class="jfsum"><b>'+esc(j.name)+'</b>'+(j.builder?' <span class="bld">'+esc(j.builder)+'</span>':'')+'</span>'+cs.map(function(x){return '<span class="csw" style="'+swStyle(x.c)+'"></span>';}).join("")+'<span class="fchev">›</span></summary><div class="fbody">'+(j.address?'<p>📍 <a href="'+mapUrl(j.address)+'" target="_blank" rel="noopener">'+esc(j.address)+'</a></p>':'<p class="miss">No address yet</p>')+(j.contact?'<p>👷 '+phoneLinks(j.contact)+'</p>':'')+(colourLine(j)?'<p class="colp">🎨 '+colourLine(j)+'</p>':'')+(editing()&&railLine(j)?'<p>🛠 '+esc(railLine(j))+'</p>':'')+(j.access?'<p>🔑 '+esc(j.access)+'</p>':'')+(j.notes?'<p>'+esc(j.notes)+'</p>':'')+punchBlock(j);
     if(editing())h+='<div style="margin-top:8px"><button class="btn sm pri" data-a="editJob" data-id="'+j.id+'">Edit</button></div>';
     h+='</div></details>';
   });
