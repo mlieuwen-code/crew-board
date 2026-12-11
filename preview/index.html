@@ -206,6 +206,8 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .wgrp.wfd:not([open])>summary{padding-bottom:12px}
 .wgrp.wfd>summary .fchev{font-size:26px;line-height:1;color:var(--muted);transition:transform .15s}
 .wgrp.wfd[open]>summary .fchev{transform:rotate(90deg)}
+.ctabs .tab{line-height:1.2}@media(max-width:560px){.ctabs{flex-wrap:wrap}.ctabs .tab{flex:1 1 45%}}
+.ctabs .tcnt{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:rgba(0,0,0,.08);font-size:12px;margin-left:2px}
 .wacts{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px 12px;border-top:1px solid var(--line)}
 .dcard.fold{padding:0}
 .dcard.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:14px 16px;margin:0;-webkit-tap-highlight-color:transparent}
@@ -934,6 +936,10 @@ function renderColours(){
   return h+'</div>';
 }
 /* Welded: cut sheets signed off in Shop Welds (last 50 days), newest first, with the colour off each sheet's Cover. Tap one to see its Cover sheet. */
+var coverTab="shop";try{coverTab=localStorage.getItem("cjb-covertab")||"shop";}catch(e){}
+var BACK_LOCS=["At the shop","On site","At Papa’s warehouse"];
+function wStat(x){var m=x.mark;return !m?"shop":m.s==="paint"?"paint":m.by==="installed"?"done":"back";}
+function wLoc(x){var b=x.mark&&x.mark.by||"";return b.indexOf("loc:")===0?b.slice(4):"";}
 var coverBy="date";try{coverBy=localStorage.getItem("cjb-coverby")||"date";}catch(e){}
 var WELD=null,weldLoading=false,weldErr="",weldTries=0;
 try{WELD=JSON.parse(localStorage.getItem("cjb-welded")||"null");}catch(e){}
@@ -963,7 +969,7 @@ function wFromJob(x){return !(x.cover&&x.cover.colour)&&!!wColour(x);}
 /* where a sheet's rails are: x.mark = {s:"paint"|"done", shop, at} (set by the delivery crew) */
 var showDone=false,PAINT_SHOPS=["Hi Pro","Papa"];
 function mDate(t){var d=new Date(t);return MN[d.getMonth()]+" "+d.getDate();}
-function wBadge(x){var m=x.mark;if(!m)return "";if(m.s==="paint")return '<span class="pbadge">🎨 At '+esc(m.shop||"paint")+' · '+mDate(m.at)+'</span>';if(m.s==="done")return '<span class="pbadge done">'+(m.by==="installed"?'🏁 Installed ':'✓ Done ')+mDate(m.at)+'</span>';return "";}
+function wBadge(x){var m=x.mark;if(!m)return "";if(m.s==="paint")return '<span class="pbadge">🎨 At '+esc(m.shop||"paint")+' · '+mDate(m.at)+'</span>';if(m.s==="done")return '<span class="pbadge done">'+(m.by==="installed"?'🏁 Installed ':'↩ Back'+(wLoc(x)?' · '+esc(wLoc(x)):'')+' · ')+mDate(m.at)+'</span>';return "";}
 function wRow(x,dateLine){var c=wColour(x);return '<button type="button" class="dcard wrow'+(x.mark&&x.mark.s==="done"?' isdone':'')+'" data-a="cover" data-id="'+esc(x.id)+'"><span class="csw big" style="'+swStyle(c)+'"></span><span class="wtx"><b>'+esc(x.name)+'</b><span>'+(c?esc(c)+(wFromJob(x)?' <i>(jobsite colour)</i>':''):'<i>no colour set</i>')+(dateLine?' · '+mDate(x.at):(x.by?(x.cover&&x.cover.kind==="screens"?' · done by ':' · welded by ')+esc(x.by):''))+'</span>'+wBadge(x)+'</span><span class="chev">›</span></button>';}
 /* job name comes from the Job cell on the cover sheet; the sheet line shows what's left of the file title */
 function wLabel(x){
@@ -976,37 +982,44 @@ function wLabel(x){
   return t&&t.toLowerCase()!==String(j?j.name:wJob(x).n).toLowerCase()?t:"Cut sheet";}
 function wRails(x){return x.cover&&typeof x.cover.rails==="number"?x.cover.rails:0;}
 function wLine(x,o){var r=wRails(x),meta=[];if(o.col)meta.push(esc(wColour(x)||"no colour"));if(r)meta.push(r+" rails");var sn=x.cover&&x.cover.kind==="screens"&&typeof x.cover.screens==="number"?x.cover.screens:0;if(sn)meta.push(sn+" screen"+(sn===1?"":"s"));var pt=wPartsTxt(wParts(x));if(pt)meta.push(pt);if(o.date)meta.push(mDate(x.at));if(o.since&&x.mark){var dd=Math.floor((Date.now()-x.mark.at)/864e5);meta.push("there since "+mDate(x.mark.at)+(dd>0?" ("+dd+" day"+(dd===1?"":"s")+")":""));}
-  return '<button type="button" class="wline'+(x.mark&&x.mark.s==="done"?' isdone':'')+'" data-a="cover" data-id="'+esc(x.id)+'"><span class="wl"><b>'+(o.job?esc(wJob(x).n)+' · ':'')+esc(wLabel(x))+'</b><span>'+meta.join(" · ")+'</span>'+(o.since?'':wBadge(x))+'</span><span class="chev">›</span></button>';}
+  return '<button type="button" class="wline" data-a="cover" data-id="'+esc(x.id)+'"><span class="wl"><b>'+(o.job?esc(wJob(x).n)+' · ':'')+esc(wLabel(x))+'</b><span>'+meta.join(" · ")+'</span>'+(o.since?'':wBadge(x))+'</span><span class="chev">›</span></button>';}
 function wGroup(title,sw,rows,o){var tr=0,cs={},pl=[];rows.forEach(function(x){tr+=wRails(x);var c=wColour(x);if(c)cs[c]=1;pl=pl.concat(wParts(x));});var cl=Object.keys(cs),ptx=wPartsTxt(pl);
   var sub=(o.showCols?(cl.length?cl.map(esc).join(" + "):'<i>no colour set</i>')+' · ':'')+rows.length+' sheet'+(rows.length===1?'':'s')+(tr?' · '+tr+' rails':'')+(ptx?' · '+ptx:'');
   var lo={date:o.date,job:o.job,since:o.since,col:o.showCols&&cl.length>1};
   var fk="w:"+String(title).toLowerCase();
   return '<details class="dcard wgrp wfd" data-fk="'+esc(fk)+'"'+(OPENF[fk]||q.trim()?' open':'')+'><summary class="wgh"><span class="csw big" style="'+swStyle(sw)+'"></span><span class="wtx"><b>'+esc(title)+'</b><span>'+sub+'</span></span><span class="fchev">›</span></summary>'+rows.map(function(x){return wLine(x,lo);}).join("")+wActs(rows)+'</details>';}
-function wActs(rows){var toP=rows.filter(function(x){return !(x.mark&&x.mark.s);}).map(function(x){return x.id;}),all=rows.filter(function(x){return !(x.mark&&x.mark.s==="done");}).map(function(x){return x.id;});
-  if(!all.length)return '';var n=function(a){return a.length>1?'All '+a.length+' ':'';};
-  return '<div class="wacts">'+(toP.length?'<button type="button" class="btn sm" data-a="markPaint" data-id="'+esc(toP.join(","))+'">🚚 '+(toP.length>1?'All sent to paint':'Sent to paint')+'</button>':'')+
-    '<button type="button" class="btn sm ghost" data-a="markInst" data-id="'+esc(all.join(","))+'">🏁 '+(all.length>1?'All installed &amp; finished':'Installed &amp; finished')+'</button></div>';}
+function wActs(rows){var ids=function(f){return rows.filter(f).map(function(x){return x.id;}).join(",");};
+  var toP=ids(function(x){return wStat(x)==="shop";}),toB=ids(function(x){return wStat(x)==="paint";}),toI=ids(function(x){return wStat(x)!=="done";});
+  if(!toI)return '';var n=function(a,one,many){return a.split(",").length>1?many:one;};
+  return '<div class="wacts">'+(toP?'<button type="button" class="btn sm" data-a="markPaint" data-id="'+esc(toP)+'">🚚 '+n(toP,'Sent to paint','All sent to paint')+'</button>':'')+
+    (toB?'<button type="button" class="btn sm" data-a="markBackPick" data-id="'+esc(toB)+'">↩ '+n(toB,'Back from paint','All back from paint')+'</button>':'')+
+    '<button type="button" class="btn sm ghost" data-a="markInst" data-id="'+esc(toI)+'">🏁 '+n(toI,'Installed &amp; finished','All installed &amp; finished')+'</button></div>';}
 function groupBy(list,kf){var g={},ord=[];list.forEach(function(x){var kk=kf(x);if(!g[kk.k]){g[kk.k]={n:kk.n,rows:[]};ord.push(kk.k);}g[kk.k].rows.push(x);});return ord.map(function(kk){return g[kk];});}
 function renderWelded(){
   if(!WELD||Date.now()-WELD.at>60000)setTimeout(loadWelded,0);
   var ql=q.trim().toLowerCase(),h='';
   if(!WELD)return h+'<div class="empty">'+(weldErr?'Couldn’t load the cover sheets. Tap 📄 Cover Sheets again to retry.':'Loading the cover sheets…')+'</div>';
   var all=WELD.sheets.filter(function(x){return !ql||(wJob(x).n+" "+x.name+" "+wColour(x)+" "+(x.by||"")+" "+(x.mark&&x.mark.shop||"")).toLowerCase().indexOf(ql)>-1;});
-  var done=all.filter(function(x){return x.mark&&x.mark.s==="done";}),list=all.filter(function(x){return !(x.mark&&x.mark.s==="done");});
-  var atPaint=list.filter(function(x){return x.mark&&x.mark.s==="paint";}).length;
-  h+='<p class="hint">Everything finished in the shop in the last 50 days. Tap a sheet to open it or mark it at paint / done.'+(WELD.more?' <b>Reading '+WELD.more+' more…</b>':'')+'</p>';
-  h+='<div class="seg sm">'+[["date","Newest"],["job","By job"],["colour","By colour"],["shop","🎨 At paint"]].map(function(t){return '<button class="tab'+(coverBy===t[0]?' on':'')+'" data-a="coverBy" data-v="'+t[0]+'">'+t[1]+'</button>';}).join("")+'</div>';
-  if(atPaint&&coverBy!=="shop")h+='<p class="hint"><button type="button" class="pbadge" data-a="coverBy" data-v="shop" style="border:0;font:inherit;font-weight:700;cursor:pointer">🎨 '+atPaint+' at paint ›</button></p>';
-  if(!list.length)h+='<div class="empty">'+(ql?'Nothing matches “'+esc(q)+'”.':done.length?'Everything here is done.':'No cover sheets from the last 50 days.')+'</div>';
+  var tabs=[["shop","🏭 In the shop"],["paint","🎨 At paint"],["back","↩ Back from paint"],["done","🏁 Done"]],cnt={};
+  all.forEach(function(x){var t=wStat(x);cnt[t]=(cnt[t]||0)+1;});
+  h+='<p class="hint">Everything finished in the shop in the last 50 days. Tap a job to see its sheets.'+(WELD.more?' <b>Reading '+WELD.more+' more…</b>':'')+'</p>';
+  h+='<div class="seg sm ctabs">'+tabs.map(function(t){return '<button class="tab'+(coverTab===t[0]?' on':'')+'" data-a="coverTab" data-v="'+t[0]+'">'+t[1]+(cnt[t[0]]?' <span class="tcnt">'+cnt[t[0]]+'</span>':'')+'</button>';}).join("")+'</div>';
+  var list=all.filter(function(x){return wStat(x)===coverTab;});
+  if(coverTab!=="paint")h+='<div class="seg sm">'+[["date","Newest"],["job","By job"],["colour","By colour"]].map(function(t){return '<button class="tab'+(coverBy===t[0]?' on':'')+'" data-a="coverBy" data-v="'+t[0]+'">'+t[1]+'</button>';}).join("")+'</div>';
+  if(!list.length)h+='<div class="empty">'+(ql?'Nothing matches “'+esc(q)+'” here.':{shop:'Nothing waiting in the shop.',paint:'Nothing is at a paint shop right now.',back:'Nothing is back from paint and waiting.',done:'Nothing finished yet.'}[coverTab])+'</div>';
   var byJob=function(x){var jb=wJob(x);return {k:jb.k,n:jb.n};};
-  if(coverBy==="shop"){
-    var pl=list.filter(function(x){return x.mark&&x.mark.s==="paint";});
-    if(!pl.length&&list.length)h+='<div class="empty">Nothing is marked at a paint shop right now. Open a cover sheet and tap 🚚 Sent to paint.</div>';
+  if(coverTab==="paint"){
+    var pl=list;
     var sg=groupBy(pl,function(x){var sh=x.mark.shop||"Paint (shop not set)";return {k:sh.toLowerCase(),n:sh};});
     sg.sort(function(a,b){return b.rows.length-a.rows.length||a.n.localeCompare(b.n);});
     sg.forEach(function(S){var tr=0;S.rows.sort(function(a,b){return a.mark.at-b.mark.at;});S.rows.forEach(function(x){tr+=wRails(x);});
       h+='<h3 class="wdayh shoph">🎨 '+esc(S.n)+' · '+S.rows.length+' sheet'+(S.rows.length===1?'':'s')+(tr?' · '+tr+' rails':'')+'</h3>';
       groupBy(S.rows,byJob).forEach(function(G){h+=wGroup(G.n,wColour(G.rows[0]),G.rows,{since:true,showCols:true});});});
+  }else if(coverTab==="back"){
+    var lg=groupBy(list,function(x){var l=wLoc(x)||"Location not set";return {k:l.toLowerCase(),n:l};});
+    lg.sort(function(a,b){return (a.n==="Location not set")-(b.n==="Location not set")||b.rows.length-a.rows.length;});
+    lg.forEach(function(L){h+='<h3 class="wdayh shoph">📍 '+esc(L.n)+' · '+L.rows.length+' sheet'+(L.rows.length===1?'':'s')+'</h3>';
+      groupBy(L.rows,byJob).forEach(function(G){h+=wGroup(G.n,wColour(G.rows[0]),G.rows,{date:true,showCols:true});});});
   }else if(coverBy==="job"){
     groupBy(list,byJob).forEach(function(G){h+=wGroup(G.n,wColour(G.rows[0]),G.rows,{date:true,showCols:true});});
   }else if(coverBy==="colour"){
@@ -1019,16 +1032,16 @@ function renderWelded(){
       h+='<h3 class="wdayh">'+(dk===realToday()?'Today':dk===addDays(realToday(),-1)?'Yesterday':DN[d.getDay()]+', '+MN[d.getMonth()]+' '+d.getDate())+'</h3>';
       groupBy(D.rows,byJob).forEach(function(G){h+=wGroup(G.n,wColour(G.rows[0]),G.rows,{showCols:true});});});
   }
-  if(done.length){h+='<button type="button" class="btn sm ghost donetog" data-a="showDone">'+(showDone?'Hide':'Show')+' done ('+done.length+')</button>';
-    if(showDone)h+='<div class="dcard wgrp isdone">'+done.map(function(x){return wLine(x,{job:true,date:true});}).join("")+'</div>';}
   return h;
 }
 /* the delivery crew marks where a sheet's rails are */
 function markBox(x){
-  var m=x.mark,h='<div class="markbox">';
-  if(!m){h+='<b>Where is it?</b><div class="mrow2"><button class="btn pri" data-a="markPaint" data-id="'+esc(x.id)+'">🚚 Sent to paint</button><button class="btn ghost" data-a="markInst" data-id="'+esc(x.id)+'">🏁 Installed &amp; finished</button></div>';}
-  else if(m.s==="paint"){h+='<b>🎨 At '+esc(m.shop||"paint")+'</b> <span class="mwhen">since '+mDate(m.at)+'</span><div class="mrow2"><button class="btn pri" data-a="markDone" data-id="'+esc(x.id)+'">✓ Done — back from paint</button><button class="btn ghost" data-a="markInst" data-id="'+esc(x.id)+'">🏁 Installed &amp; finished</button><button class="btn ghost" data-a="markPaint" data-id="'+esc(x.id)+'">Change shop</button><button class="btn ghost" data-a="markUndo" data-id="'+esc(x.id)+'">Undo</button></div>';}
-  else{h+='<b>'+(m.by==="installed"?'🏁 Installed &amp; finished':'✓ Done')+'</b> <span class="mwhen">'+mDate(m.at)+(m.shop?' · was at '+esc(m.shop):'')+'</span><p class="mnote">Hidden from the list (under “Show done”).</p><div class="mrow2"><button class="btn ghost" data-a="markUndo" data-id="'+esc(x.id)+'">Undo — put it back</button></div>';}
+  var m=x.mark,id=esc(x.id),st=wStat(x),h='<div class="markbox">';
+  var inst='<button class="btn ghost" data-a="markInst" data-id="'+id+'">🏁 Installed &amp; finished</button>';
+  if(st==="shop"){h+='<b>🏭 In the shop</b><div class="mrow2"><button class="btn pri" data-a="markPaint" data-id="'+id+'">🚚 Sent to paint</button>'+inst+'</div>';}
+  else if(st==="paint"){h+='<b>🎨 At '+esc(m.shop||"paint")+'</b> <span class="mwhen">since '+mDate(m.at)+'</span><div class="mrow2"><button class="btn pri" data-a="markBackPick" data-id="'+id+'">↩ Back from paint</button>'+inst+'<button class="btn ghost" data-a="markPaint" data-id="'+id+'">Change shop</button><button class="btn ghost" data-a="markUndo" data-id="'+id+'">Undo</button></div>';}
+  else if(st==="back"){h+='<b>↩ Back from paint'+(wLoc(x)?' · '+esc(wLoc(x)):'')+'</b> <span class="mwhen">'+mDate(m.at)+(m.shop?' · was at '+esc(m.shop):'')+'</span><div class="mrow2">'+inst.replace('btn ghost','btn pri')+'<button class="btn ghost" data-a="markBackPick" data-id="'+id+'">Change location</button><button class="btn ghost" data-a="markUndo" data-id="'+id+'">Undo</button></div>';}
+  else{h+='<b>🏁 Installed &amp; finished</b> <span class="mwhen">'+mDate(m.at)+(m.shop?' · was at '+esc(m.shop):'')+'</span><div class="mrow2"><button class="btn ghost" data-a="markUndo" data-id="'+id+'">Undo — put it back</button></div>';}
   return h+'</div>';
 }
 function shopPick(id){
@@ -1036,6 +1049,12 @@ function shopPick(id){
   openModal('<div class="mtop"><button type="button" class="mclose" data-a="'+(many?'close':'cover')+'" data-id="'+esc(id)+'" aria-label="Back">✕</button></div><h2 style="padding-right:48px">Which paint shop?</h2><p style="margin:0 0 12px;color:var(--muted);font-weight:600">'+(many?esc(wJob(x).n)+' · all '+idl.length+' sheets':esc(x.name))+'</p>'+
     '<div class="shoplist">'+Object.keys(used).map(function(s2){return '<button class="btn" data-a="markShop" data-id="'+esc(id)+'" data-shop="'+esc(s2)+'">'+esc(s2)+'</button>';}).join("")+'</div>'+
     '<div style="margin-top:12px"><label>Another shop</label><input id="shop-in" placeholder="Shop name"></div><div class="mrow"><button class="btn ghost" data-a="'+(many?'close':'cover')+'" data-id="'+esc(id)+'">Cancel</button><button class="btn pri" data-a="markShop" data-id="'+esc(id)+'" data-shop="">Save</button></div>');
+}
+function locPick(id){
+  var idl=String(id).split(","),x=wFind(idl[0]);if(!x)return;var many=idl.length>1;
+  openModal('<div class="mtop"><button type="button" class="mclose" data-a="'+(many?'close':'cover')+'" data-id="'+esc(id)+'" aria-label="Back">✕</button></div><h2 style="padding-right:48px">Back from paint — where is it?</h2><p style="margin:0 0 12px;color:var(--muted);font-weight:600">'+(many?esc(wJob(x).n)+' · all '+idl.length+' sheets':esc(x.name))+'</p>'+
+    '<div class="shoplist">'+BACK_LOCS.map(function(l){return '<button class="btn" data-a="markBack" data-id="'+esc(id)+'" data-loc="'+esc(l)+'">'+esc(l)+'</button>';}).join("")+'</div>'+
+    '<div class="mrow"><button class="btn ghost" data-a="'+(many?'close':'cover')+'" data-id="'+esc(id)+'">Cancel</button></div>');
 }
 function wFind(id){return (WELD&&WELD.sheets||[]).filter(function(s2){return s2.id===id;})[0];}
 /* marks saved on this phone win over a list refresh that was already on its way (Apps Script is slow) */
@@ -1051,7 +1070,7 @@ function setMarks(ids,status,shop,by,one){
   ids=Object.keys(nms);if(!ids.length)return;
   if(one)coverModal(ids[0]);else closeModal();
   if(view==="jobs")render();try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
-  var label=status==="paint"?"Marked at "+(shop||(nms[ids[0]]&&nms[ids[0]].shop)||"paint"):status==="done"?(by==="installed"?"Installed — cleared from the list":"Done — hidden from the list"):"Put back";
+  var label=status==="paint"?"Marked at "+(shop||(nms[ids[0]]&&nms[ids[0]].shop)||"paint"):status==="done"?(by==="installed"?"Installed — moved to Done":String(by||"").indexOf("loc:")===0?"Back from paint · "+String(by).slice(4):"Back from paint"):"Put back in the shop";
   function fin(){if(ok+bad<ids.length)return;toast(bad?(ok?ok+" saved, "+bad+" not saved — ":"")+msg:label+(ids.length>1?" ("+ids.length+" sheets)":""));}
   function undo(id,m){bad++;msg=m;if(pendMark[id]&&pendMark[id].m===nms[id]){delete pendMark[id];var y=wFind(id);if(y)y.mark=olds[id];markRefresh(id);}fin();}
   /* one at a time: Apps Script saves the marks file under a lock */
@@ -1465,13 +1484,17 @@ document.addEventListener("click",function(e){
   case "addJob":jobForm(null,false);break;
   case "editJob":jobForm(job(b.getAttribute("data-id")),false);break;
   case "jobBack":itemForm();break;
+  case "coverTab":coverTab=b.getAttribute("data-v");try{localStorage.setItem("cjb-covertab",coverTab);}catch(x){}render();break;
+  case "markBackPick":locPick(b.getAttribute("data-id"));break;
+  case "markBack":var bids=b.getAttribute("data-id").split(","),loc="loc:"+b.getAttribute("data-loc");if(bids.length>1)setMarks(bids,"done","",loc);else setMark(bids[0],"done","",loc);break;
   case "coverBy":coverBy=b.getAttribute("data-v");try{localStorage.setItem("cjb-coverby",coverBy);}catch(x){}render();break;
   case "showDone":showDone=!showDone;render();break;
   case "markPaint":shopPick(b.getAttribute("data-id"));break;
   case "markShop":var shp=b.getAttribute("data-shop")||((document.getElementById("shop-in")||{}).value||"").trim();if(!shp){toast("Type the shop name");return;}var sids=b.getAttribute("data-id").split(",");if(sids.length>1)setMarks(sids,"paint",shp);else setMark(sids[0],"paint",shp);break;
   case "markInst":var iids=b.getAttribute("data-id").split(",");if(iids.length>1)setMarks(iids,"done","","installed");else setMark(iids[0],"done","","installed");break;
   case "markDone":setMark(b.getAttribute("data-id"),"done");break;
-  case "markUndo":var xm=wFind(b.getAttribute("data-id"));setMark(b.getAttribute("data-id"),xm&&xm.mark&&xm.mark.s==="done"&&xm.mark.shop?"paint":"ready",xm&&xm.mark&&xm.mark.shop);break;
+  case "markUndo":var uid=b.getAttribute("data-id"),xm=wFind(uid),us=xm?wStat(xm):"shop";
+    if(us==="done"&&xm.mark.shop)setMark(uid,"done","","");else if(us==="back"&&xm.mark.shop)setMark(uid,"paint",xm.mark.shop);else setMark(uid,"ready");break;
   case "cover":coverModal(b.getAttribute("data-id"));break;
   case "jobsBy":jobsBy=b.getAttribute("data-v");try{localStorage.setItem("cjb-jobsby",jobsBy);}catch(x){}render();break;
   case "addColRow":readJobForm();jobDraft.colours.push({a:"",c:""});var keepTop=modalEl.scrollTop;jobFormDraw();modalEl.scrollTop=keepTop;var rows=document.querySelectorAll(".j-ca");if(rows.length)rows[rows.length-1].focus();break;
