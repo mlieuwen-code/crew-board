@@ -191,7 +191,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .jtot{font-size:14px;color:var(--muted);font-weight:600;margin-bottom:6px}.jtot b{color:var(--ink)}
 .jsrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);padding:9px 2px;cursor:pointer}.jsrow span:nth-child(2){flex:1}.jsrow small{color:var(--muted)}.jsrow.on{color:var(--accent)}.jsrow.on::after{content:"●";font-size:10px}
 .covsum{background:#FFD43B;color:#1A1714;border-radius:14px;padding:10px 14px;margin:0 0 14px;font-size:16px}.covsum .cs1{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.15)}
-.covsum span{font-weight:600}.covsum .cs1 b{font-size:20px;display:flex;align-items:center;gap:6px}.covsum .cs2{padding-top:6px}.covsum ul{margin:6px 0 2px;padding:0;list-style:none}.covsum li{padding:2px 0;break-inside:avoid}.covsum li b{display:inline-block;min-width:2ch}
+.covsum span{font-weight:600}.covsum .cs1 b{font-size:20px;display:flex;align-items:center;gap:6px}.covsum .cs2{padding-top:6px}.covsum .csb{border-bottom:1px solid rgba(0,0,0,.15);padding-bottom:6px}.covsum .csn{float:right;font-size:20px}.covsum i{font-style:normal;opacity:.75}.covsum ul{margin:6px 0 2px;padding:0;list-style:none}.covsum li{padding:2px 0;break-inside:avoid}.covsum li b{display:inline-block;min-width:2ch}
 .colhd{display:flex;align-items:center;gap:10px;font-size:20px;margin-bottom:6px}.colhd small{margin-left:auto;color:var(--muted);font-size:14px;font-weight:600}
 .csw.big{width:30px;height:30px;border-width:2px}
 .colrowv{padding:8px 0;border-top:1px solid var(--line);font-size:16px}.colrowv div{color:var(--muted);font-size:14px;font-weight:600}.colrowv .rt{font-weight:500}.colrowv.nocol{color:var(--muted);font-weight:600}
@@ -948,6 +948,7 @@ function renderWelded(){
     h+='<button type="button" class="dcard wrow" data-a="cover" data-id="'+esc(x.id)+'"><span class="csw big" style="'+swStyle(c)+'"></span><span class="wtx"><b>'+esc(x.name)+'</b><span>'+(c?esc(c)+(wFromJob(x)?' <i>(jobsite colour)</i>':''):'<i>no colour set</i>')+(x.by?' · welded by '+esc(x.by):'')+'</span></span><span class="chev">›</span></button>';});
   return h;
 }
+function fmtDeg(v){return (Math.round(v*100)/100)+'°';}
 function fmtIn(v){if(typeof v!=="number"||Math.round(v)===v)return v;var w=Math.floor(v),n=Math.round((v-w)*16);if(n===16){w++;n=0;}if(!n)return w;var dd=16;while(n%2===0&&dd>1){n/=2;dd/=2;}return (w?w+" ":"")+n+"/"+dd;}
 function coverModal(id){
   var x=(WELD&&WELD.sheets||[]).filter(function(s){return s.id===id;})[0];if(!x)return;
@@ -957,12 +958,14 @@ function coverModal(id){
     var sp=smallParts(cv);
     h+='<div class="covsum"><div class="cs1"><span>Colour</span><b><span class="csw" style="'+swStyle(c)+'"></span> '+esc(c||"Not set")+'</b></div>'+
       (cv.rails!=null?'<div class="cs1"><span>Total rails</span><b>'+cv.rails+'</b></div>':'')+
-      '<div class="cs2"><span>Small parts for paint</span>'+(sp.length?'<ul>'+sp.map(function(p){return '<li><b>'+esc(fmtIn(p[1]))+'</b> '+esc(p[0])+'</li>';}).join("")+'</ul>':'<em>none</em>')+'</div></div>';
+      (cv.angled!=null?'<div class="cs2 csb"><span>Angled corners</span>'+(cv.angled?' <b class="csn">'+cv.angled+'</b><ul>'+cv.angles.map(function(a){return '<li><b>'+a.n+'</b> at '+fmtDeg(a.angle)+(a.saw!=null?' <i>· saw cut '+fmtDeg(a.saw)+'</i>':'')+'</li>';}).join("")+'</ul>':' <em>none</em>')+'</div>':'')+
+      '<div class="cs2"><span>Small parts for paint</span>'+(sp.length?'<ul>'+sp.map(function(p){return '<li><b>'+esc(fmtIn(p[1]))+'</b> '+esc(p[0])+'</li>';}).join("")+'</ul>':' <em>none</em>')+'</div></div>';
     var sib=wSheetsFor(x);
     if(sib.length>1){var tr=0,parts={},order=[],trOk=true;
-      sib.forEach(function(s2){var c2=s2.cover||{};if(typeof c2.rails==="number")tr+=c2.rails;else trOk=false;smallParts(c2).forEach(function(p){if(!(p[0] in parts)){parts[p[0]]=0;order.push(p[0]);}parts[p[0]]+=p[1];});});
+      var ang={},angN=0;
+      sib.forEach(function(s2){var c2=s2.cover||{};if(typeof c2.rails==="number")tr+=c2.rails;else trOk=false;(c2.angles||[]).forEach(function(a){var k=fmtDeg(a.angle);ang[k]=(ang[k]||0)+a.n;angN+=a.n;});smallParts(c2).forEach(function(p){if(!(p[0] in parts)){parts[p[0]]=0;order.push(p[0]);}parts[p[0]]+=p[1];});});
       h+='<div class="jobsheets"><h3>All cover sheets for '+esc(wJob(x).n)+' <small>'+sib.length+' sheets</small></h3>'+
-        '<div class="jtot">Whole job: <b>'+tr+(trOk?'':'+')+' rails</b>'+(order.length?' · '+order.map(function(n){return parts[n]+' '+esc(n.toLowerCase());}).join(", "):'')+'</div>'+
+        '<div class="jtot">Whole job: <b>'+tr+(trOk?'':'+')+' rails</b>'+(order.length?' · '+order.map(function(n){return parts[n]+' '+esc(n.toLowerCase());}).join(", "):'')+(angN?' · <b>'+angN+' angled corners</b> ('+Object.keys(ang).map(function(k){return ang[k]+' at '+k;}).join(", ")+')':'')+'</div>'+
         sib.map(function(s2){var c2=wColour(s2);return '<button type="button" class="jsrow'+(s2.id===x.id?' on':'')+'" data-a="cover" data-id="'+esc(s2.id)+'"><span class="csw" style="'+swStyle(c2)+'"></span><span>'+esc(s2.name)+'</span><small>'+(s2.cover&&typeof s2.cover.rails==="number"?s2.cover.rails+' rail'+(s2.cover.rails===1?'':'s'):'')+'</small></button>';}).join("")+'</div>';}
     var isHd=function(t,v){return t!==""&&(v===""||v==null)&&String(t)===String(t).toUpperCase()&&/[A-Z]{3}/.test(t);};
     var part=function(ci){var out="";cv.rows.forEach(function(r){if(!r)return;var t=r[ci],v=r[ci+1];if(t===""&&v==="")return;

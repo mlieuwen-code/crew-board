@@ -186,8 +186,8 @@ function weldedList_() {
   const store = coverStore_(), keep = {}; let read = 0, more = 0, dirty = false;
   out.forEach(x => {
     const c = store[x.id];
-    if (c && c.u === x.updated && c.v === 2) x.cover = c.cover;
-    else if (read < COVER_PER_CALL) { try { x.cover = readCover_(x.f); } catch (err) { x.cover = { error: String(err && err.message || err) }; } store[x.id] = { u: x.updated, v: 2, cover: x.cover }; read++; dirty = true; }
+    if (c && c.u === x.updated && c.v === 3) x.cover = c.cover;
+    else if (read < COVER_PER_CALL) { try { x.cover = readCover_(x.f); } catch (err) { x.cover = { error: String(err && err.message || err) }; } store[x.id] = { u: x.updated, v: 3, cover: x.cover }; read++; dirty = true; }
     else more++;
     keep[x.id] = 1; delete x.f;
   });
@@ -239,8 +239,18 @@ function readCover_(file) {
   // total rails = rail tags typed on the INPUT tab (rows 20–119, column A)
   let rails = 0; const ip = sheetPath('INPUT'), ix = ip ? txt(ip) : '';
   (ix.match(/<c\b[^>]*?\br="A(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => { const r = +(c.match(/\br="A(\d+)"/) || [])[1]; if (r >= 20 && r <= 119 && /<v>[\s\S]*?\S[\s\S]*?<\/v>|<t[^>]*>\s*\S/.test(c)) rails++; });
+  // angled corners: the SLEEVES tab lists each one (A "322.1 Left/322.2 Right", B angle, C saw cut) from row 4
+  const angles = {}; let angled = 0; const sp2 = sheetPath('SLEEVES'), sx2 = sp2 ? txt(sp2) : '', cells = {};
+  (sx2.match(/<c\b[^>]*?\br="[ABC]\d+"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => {
+    const ref = c.match(/\br="([ABC])(\d+)"/), row = +ref[2]; if (row < 4 || row > 200) return;
+    const type = (c.match(/\bt="([^"]+)"/) || [])[1] || '', v = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+    if (v == null) return;
+    (cells[row] = cells[row] || {})[ref[1]] = type === 's' ? ss[+v] : type === 'str' ? un(v) : Number(v);
+  });
+  Object.keys(cells).forEach(r => { const c = cells[r]; if (typeof c.A !== 'string' || c.A.indexOf('/') < 0 || typeof c.B !== 'number') return;
+    angled++; const k = String(Math.round(c.B * 100) / 100); (angles[k] = angles[k] || { angle: c.B, saw: typeof c.C === 'number' ? c.C : null, n: 0 }).n++; });
   const lab = (l) => { for (let r = 0; r < grid.length; r++) if (grid[r]) for (let c = 0; c < 4; c++) if (String(grid[r][c]).toLowerCase() === l) return grid[r][c + 1]; return ''; };
-  return { colour: String(lab('colour') || ''), job: String(lab('job') || ''), rails: rails, rows: grid };
+  return { colour: String(lab('colour') || ''), job: String(lab('job') || ''), rails: rails, angled: angled, angles: Object.keys(angles).map(k => angles[k]).sort((a, b) => a.angle - b.angle), rows: grid };
 }
 
 /* ---------- storage (one JSON file in your Drive) ---------- */
