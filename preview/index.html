@@ -442,6 +442,27 @@ html[data-theme=xmas] .top .brand::after{content:"🎄";font-size:26px;line-heig
 @media(max-width:430px){.top .dtx{display:none}.top:has([data-a="lock"]) [data-a="toggleEdit"],.top [data-a="lock"]{width:52px;min-width:0;padding:0;flex:none}.top:has([data-a="lock"]) [data-a="refresh"]{display:none}}
 @media(max-width:560px){.top [data-a="toggleEdit"],.top [data-a="lock"]{padding:0 12px;font-size:16px}.top [data-a="lock"]{min-width:0}}
 @media(max-width:560px){.tabs .tab:nth-child(6):last-child,.tabs .tab:nth-child(6)~.tab{font-size:12px}.tabs:has(.tab:nth-child(6)) .tab{font-size:12px}}
+/* motion (preview): groups open and close smoothly, grey stand-in cards while loading, status button that opens into its menu */
+.sk{display:block;border-radius:8px;height:16px;margin:0 0 12px;background:linear-gradient(90deg,var(--line) 30%,color-mix(in srgb,var(--line) 40%,var(--card)) 50%,var(--line) 70%);background-size:300% 100%;animation:cjsk 1.2s linear infinite}
+.skc{background:var(--card);border-radius:22px;padding:20px;margin:0 0 14px;box-shadow:0 2px 0 var(--line)}
+.skc .sk.t{height:24px;width:55%}.skc .sk.w9{width:90%}.skc .sk.w6{width:60%;margin:0}
+@keyframes cjsk{from{background-position:100% 0}to{background-position:0 0}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.cjrv .site,.cjrv .dcard,.cjrv .wgrp{animation:cjrv .3s ease-out both}
+@keyframes cjrv{from{opacity:0;transform:translateY(8px);filter:blur(3px)}}
+.stmenu{display:inline-block;max-width:100%;border-radius:14px;background:var(--line);transition:background .2s}
+.stmenu.open{background:var(--card);box-shadow:0 10px 26px -12px #0006,0 0 0 2px var(--accent)}
+.stbtn{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 14px;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-align:left;cursor:pointer}
+.stbtn svg{flex:none;width:18px;height:18px;transition:transform .25s ease-out}
+.stmenu.open .stbtn svg{transform:rotate(180deg)}
+.stwrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .15s ease-in}
+.stmenu.open .stwrap{grid-template-rows:1fr;transition:grid-template-rows .25s ease-out}
+.stlist{overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:0 6px}
+.stmenu.open .stlist{padding-bottom:6px}
+.stopt{min-height:48px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-weight:700;text-align:left;padding:0 12px;cursor:pointer;opacity:0;transform:translateY(-6px);transition:opacity .12s,transform .15s}
+.stopt:hover{background:var(--line)}
+.stmenu.open .stopt{opacity:1;transform:none;transition:opacity .2s .05s,transform .25s .05s ease-out}
+@media(prefers-reduced-motion:reduce){.sk,.cjrv .site,.cjrv .dcard,.cjrv .wgrp{animation:none}.stwrap,.stopt,.stbtn svg,.stmenu{transition:none}}
 </style>
 <style>
 #cb-splash{position:fixed;inset:0;z-index:2147483000;cursor:pointer;transition:opacity .35s ease}
@@ -655,7 +676,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.11-3";
+var APP_VERSION="2026.12.11-4";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -698,15 +719,19 @@ function render(){
   if(loadErr==="setup")h+='<div class="editbar"><span>Not connected to the calendar yet — paste the Apps Script web app URL into API_URL.</span></div>';
   else if(loadErr==="offline")h+='<div class="editbar"><span>No signal — showing the last copy saved on this phone.</span></div>';
   else if(loadErr)h+='<div class="editbar"><span>Couldn\'t reach the board — showing the last copy. Tap ↻ to try again.</span></div>';
-  if(!loaded&&loading&&!state.jobs.length)h+='<div class="empty">Loading the schedule…</div>';
-  if(view==="day")h+=renderDay();else if(view==="week")h+=renderWeek();else if(view==="jobs")h+=renderJobs();else if(view==="off")h+=renderOff();else if(view==="forms")h+=renderForms();else h+=renderCrew();
+  var sk0=SKEL;SKEL=0;
+  if(!loaded&&loading&&!state.jobs.length)h+=skel(3,'Loading the schedule…');
+  else if(view==="day")h+=renderDay();else if(view==="week")h+=renderWeek();else if(view==="jobs")h+=renderJobs();else if(view==="off")h+=renderOff();else if(view==="forms")h+=renderForms();else h+=renderCrew();
   h+='<div class="foot"><div class="legend">'+TYPES.map(function(t){return '<span><i style="background:'+t.c+'"></i>'+t.n+'</span>';}).join("")+'</div>';
   if(state.updatedAt)h+='<div class="ro">Last updated '+new Date(state.updatedAt).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+'</div>';
   h+='<div class="updrow" id="pushRow"></div>';
   h+='<div class="updrow"><button class="btn sm" data-a="checkUpd">Check for updates</button><button class="btn sm" data-a="theme">🎨 Theme</button><span>App version '+APP_VERSION+'</span></div></div>';
   root.innerHTML=h;
+  if(sk0&&!SKEL&&!calmMo()){root.classList.remove('cjrv');void root.offsetWidth;root.classList.add('cjrv');setTimeout(function(){root.classList.remove('cjrv');},700);}
   setTimeout(pushUI,0);
 }
+function skel(n,t){SKEL=1;var h='<div class="vh" role="status">'+t+'</div>';for(var i=0;i<n;i++)h+='<div class="skc" aria-hidden="true"><i class="sk t"></i><i class="sk w9"></i><i class="sk w6"></i></div>';return h;}
+var SKEL=0;
 function tab(v,n){return '<button class="tab'+(view===v?' on':'')+'" data-a="go" data-v="'+v+'">'+n+'</button>';}
 
 /* Christmas theme: the snow pile gets a little deeper every day until Christmas */
@@ -998,7 +1023,7 @@ function groupBy(list,kf){var g={},ord=[];list.forEach(function(x){var kk=kf(x);
 function renderWelded(){
   if(!WELD||Date.now()-WELD.at>60000)setTimeout(loadWelded,0);
   var ql=q.trim().toLowerCase(),h='';
-  if(!WELD)return h+'<div class="empty">'+(weldErr?'Couldn’t load the cover sheets. Tap 📄 Cover Sheets again to retry.':'Loading the cover sheets…')+'</div>';
+  if(!WELD)return h+(weldErr?'<div class="empty">Couldn’t load the cover sheets. Tap 📄 Cover Sheets again to retry.</div>':skel(3,'Loading the cover sheets…'));
   var all=WELD.sheets.filter(function(x){return !ql||(wJob(x).n+" "+x.name+" "+wColour(x)+" "+(x.by||"")+" "+(x.mark&&x.mark.shop||"")).toLowerCase().indexOf(ql)>-1;});
   var tabs=[["shop","🏭 In the shop"],["paint","🎨 At paint"],["back","↩ Back from paint"],["done","🏁 Done"]],cnt={};
   all.forEach(function(x){var t=wStat(x);cnt[t]=(cnt[t]||0)+1;});
@@ -1042,8 +1067,13 @@ function markBox(x){
   else if(st==="paint"){h+='<b>🎨 At '+esc(m.shop||"paint")+'</b> <span class="mwhen">since '+mDate(m.at)+'</span><div class="mrow2"><button class="btn pri" data-a="markBackPick" data-id="'+id+'">↩ Back from paint</button>'+inst+'<button class="btn ghost" data-a="markPaint" data-id="'+id+'">Change shop</button><button class="btn ghost" data-a="markUndo" data-id="'+id+'">Undo</button></div>';}
   else if(st==="back"){h+='<b>↩ Back from paint'+(wLoc(x)?' · '+esc(wLoc(x)):'')+'</b> <span class="mwhen">'+mDate(m.at)+(m.shop?' · was at '+esc(m.shop):'')+'</span><div class="mrow2">'+inst.replace('btn ghost','btn pri')+'<button class="btn ghost" data-a="markBackPick" data-id="'+id+'">Change location</button><button class="btn ghost" data-a="markUndo" data-id="'+id+'">Undo</button></div>';}
   else{h+='<b>🏁 Installed &amp; finished</b> <span class="mwhen">'+mDate(m.at)+(m.shop?' · was at '+esc(m.shop):'')+'</span><div class="mrow2"><button class="btn ghost" data-a="markUndo" data-id="'+id+'">Undo — put it back</button></div>';}
-  return h+'</div>';
+  return stMenu(x,h)+'</div>';
 }
+var SOPT=[["shop","🏭 In the shop","markReady"],["paint","🎨 At paint","markPaint"],["back","↩ Back from paint","markBackPick"],["done","🏁 Installed &amp; finished","markInst"]];
+/* the status line is a button that opens into the list of statuses */
+function stMenu(x,h){var st=wStat(x),id=esc(x.id);
+  return h.replace(/^<div class="markbox"><b>([\s\S]*?)<\/b>/,function(_m,lab){return '<div class="markbox"><div class="stmenu"><button type="button" class="stbtn" data-a="stMenu" aria-expanded="false"><span>'+lab+'</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="stwrap"><div class="stlist">'+
+    SOPT.filter(function(o){return o[0]!==st;}).map(function(o){return '<button type="button" class="stopt" data-a="'+o[2]+'" data-id="'+id+'">'+o[1]+'</button>';}).join("")+'</div></div></div>';});}
 function shopPick(id){
   var idl=String(id).split(","),x=wFind(idl[0]);if(!x)return;var many=idl.length>1;var used={};PAINT_SHOPS.forEach(function(s2){used[s2]=1;});(WELD.sheets||[]).forEach(function(s2){if(s2.mark&&s2.mark.shop)used[s2.mark.shop]=1;});
   openModal('<div class="mtop"><button type="button" class="mclose" data-a="'+(many?'close':'cover')+'" data-id="'+esc(id)+'" aria-label="Back">✕</button></div><h2 style="padding-right:48px">Which paint shop?</h2><p style="margin:0 0 12px;color:var(--muted);font-weight:600">'+(many?esc(wJob(x).n)+' · all '+idl.length+' sheets':esc(x.name))+'</p>'+
@@ -1486,6 +1516,8 @@ document.addEventListener("click",function(e){
   case "jobBack":itemForm();break;
   case "coverTab":coverTab=b.getAttribute("data-v");try{localStorage.setItem("cjb-covertab",coverTab);}catch(x){}render();break;
   case "markBackPick":locPick(b.getAttribute("data-id"));break;
+  case "stMenu":var smn=b.closest(".stmenu");if(smn){var so=!smn.classList.contains("open");smn.classList.toggle("open",so);b.setAttribute("aria-expanded",so);}break;
+  case "markReady":setMark(b.getAttribute("data-id"),"ready");break;
   case "markBack":var bids=b.getAttribute("data-id").split(","),loc="loc:"+b.getAttribute("data-loc");if(bids.length>1)setMarks(bids,"done","",loc);else setMark(bids[0],"done","",loc);break;
   case "coverBy":coverBy=b.getAttribute("data-v");try{localStorage.setItem("cjb-coverby",coverBy);}catch(x){}render();break;
   case "showDone":showDone=!showDone;render();break;
@@ -1552,6 +1584,17 @@ function typingNote(){var a=document.activeElement;return !!(a&&a.classList&&a.c
 var tx=null,ty=null;
 document.addEventListener("touchstart",function(e){if(view!=="day"||!modalEl.hidden||e.touches.length!==1){tx=null;return;}tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
 document.addEventListener("touchend",function(e){if(tx===null)return;var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8){go("day",addWorkdays(cur,dx<0?1:-1));}},{passive:true});
+function calmMo(){try{return matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
+/* groups (Sites, Colours, Cover Sheets) open and close smoothly: quick to open, quicker to close */
+document.addEventListener("click",function(e){
+  var sm=e.target.closest&&e.target.closest("details[data-fk]>summary");if(!sm||calmMo()||!sm.animate)return;
+  var c=e.target.closest("a,button,input,select,label");if(c&&c!==sm)return;
+  var d=sm.parentNode;e.preventDefault();if(d._mo)return;
+  var h0=d.offsetHeight,h1,op=!d.open;d.style.overflow="hidden";
+  d.open=!d.open;h1=d.offsetHeight;if(!op)d.open=true;
+  d._mo=d.animate([{height:h0+"px"},{height:h1+"px"}],{duration:op?250:160,easing:op?"ease-out":"ease-in"});
+  d._mo.onfinish=d._mo.oncancel=function(){d._mo=null;d.style.overflow="";if(!op)d.open=false;};
+},true);
 readHash();render();load();loadWx();
 })();
 </script>
