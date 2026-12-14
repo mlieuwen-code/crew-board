@@ -466,6 +466,11 @@ html[data-theme=xmas] .top .brand::after{content:"🎄";font-size:26px;line-heig
 .stopt[aria-expanded=true] .stch{transform:rotate(90deg)}
 .stother{display:flex;gap:8px;padding:8px 0 10px;border-top:1px solid var(--line)}.stother input{flex:1;min-width:0}
 @media(prefers-reduced-motion:reduce){.sk,.cjrv .site,.cjrv .dcard,.cjrv .wgrp{animation:none}.stwrap,.stsub,.stbtn svg,.stopt .stch{transition:none}}
+.stick .tabs{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.stick .tabs .tab{transition:transform .45s cubic-bezier(.34,1.56,.64,1),background-color .15s,border-color .15s,color .15s;will-change:transform}
+.stick .tabs.sliding .tab{transition:transform .12s ease-out,background-color .12s,border-color .12s,color .12s}
+.stick .tabs.sliding .tab.on:not(.hov){background:var(--card);border-color:var(--line);color:inherit}
+.stick .tabs.sliding .tab.hov{background:var(--accent);border-color:var(--accent);color:var(--on,#fff);box-shadow:0 6px 16px -6px rgba(0,0,0,.45)}
 </style>
 <style>
 #cb-splash{position:fixed;inset:0;z-index:2147483000;cursor:pointer;transition:opacity .35s ease}
@@ -1507,6 +1512,31 @@ function notifySend(btn){
 }
 
 /* ---------- events ---------- */
+/* top tabs: touch and hold (or just drag) a tab, slide along, let go on the one you want (like the iPhone's segmented buttons).
+   The tabs lean toward your finger as it passes, the one under it stretches a little, and they spring back when you let go */
+(function(){
+  var st=null,skipClick=false;
+  function tabsAt(x,y){var el=document.elementFromPoint(x,y);return el&&el.closest?el.closest(".stick .tabs .tab"):null;}
+  function pull(bar,x){var under=null;bar.querySelectorAll(".tab").forEach(function(t){var r=t.getBoundingClientRect(),c=r.left+r.width/2,d=x-c,inside=x>=r.left&&x<=r.right;
+      if(inside)under=t;t.classList.toggle("hov",inside);
+      var near=Math.max(0,1-Math.abs(d)/(r.width*1.6)),dx=Math.max(-7,Math.min(7,d*.12))*near;
+      t.style.transform="translateX("+dx.toFixed(1)+"px)"+(inside?" scale(1.07,1.04)":"");});
+    if(under&&under!==st.last){st.last=under;if(st.live&&navigator.vibrate)try{navigator.vibrate(6);}catch(e){}}}
+  function begin(){if(!st||st.live)return;st.live=true;st.bar.classList.add("sliding");pull(st.bar,st.x);}
+  function end(go){if(!st)return;var s0=st;st=null;clearTimeout(s0.hold);
+    s0.bar.classList.remove("sliding");s0.bar.querySelectorAll(".tab").forEach(function(t){t.classList.remove("hov");t.style.transform="";});
+    if(go&&s0.live){skipClick=true;setTimeout(function(){skipClick=false;},400);var t=tabsAt(s0.x,s0.y);if(t&&!t.classList.contains("on"))t.click();}}
+  document.addEventListener("pointerdown",function(e){var t=e.target.closest&&e.target.closest(".stick .tabs .tab");if(!t||e.button>0)return;
+    st={bar:t.parentNode,x:e.clientX,y:e.clientY,x0:e.clientX,id:e.pointerId,live:false,last:t};
+    st.hold=setTimeout(begin,260);});
+  document.addEventListener("pointermove",function(e){if(!st||e.pointerId!==st.id)return;st.x=e.clientX;st.y=e.clientY;
+    if(!st.live&&Math.abs(st.x-st.x0)>10)begin();if(st.live)pull(st.bar,st.x);});
+  document.addEventListener("pointerup",function(e){if(st&&e.pointerId===st.id)end(true);});
+  document.addEventListener("pointercancel",function(){end(false);});
+  /* the tap that ends a slide has already picked the tab: don't let it also act as a plain tap */
+  document.addEventListener("click",function(e){if(skipClick&&e.isTrusted&&e.target.closest&&e.target.closest(".stick .tabs")){e.stopPropagation();e.preventDefault();skipClick=false;}},true);
+  document.addEventListener("contextmenu",function(e){if(e.target.closest&&e.target.closest(".stick .tabs"))e.preventDefault();});
+})();
 document.addEventListener("click",function(e){
   var b=e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a"),i=+b.getAttribute("data-i"),d;
   switch(a){
