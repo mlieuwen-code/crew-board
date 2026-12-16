@@ -5,7 +5,7 @@
  * What it does:
  *  - Reads the "Ridgeway Schedule" Google Calendar and turns each event into a site card
  *    (blue = Install, red = Measure, green = Fab, pink = Pickup/Delivery, purple/orange = Other,
- *    grey "Away" events are skipped).
+ *    grey "Away" events are skipped; the calendar's own default colour = Deficiency).
  *  - Keeps the jobsite list, crew list and everything you type on a card (crew, leave-offs,
  *    to-dos, measures, notes) in one file in your Google Drive.
  *  - The crew app (GitHub Pages) reads from here. Phones need the crew code to see it; only the manager PIN can save.
@@ -377,7 +377,7 @@ function applyCalendar_(st, events, from, to) {
     eventDays_(ev).forEach(k => {
       if (k < from || k >= to) return;
       const cid = ev.id + '@' + k; let it = have[cid];
-      const j = matchJob_(st, title), type = COLOR_TYPE[ev.colorId] || 'other';
+      const j = matchJob_(st, title), type = ev.colorId ? (COLOR_TYPE[ev.colorId] || 'other') : (/\baway\b/i.test(title) ? 'other' : 'deficiency');   // calendar's default colour = deficiency
       if (!it) { it = newItem_(); it.calId = cid; if (!st.days[k]) st.days[k] = { note: '', items: [] }; st.days[k].items.push(it); have[cid] = it; }
       it.jobId = j ? j.id : ''; it.jobName = j ? '' : title; it.type = type; it.calTitle = title;
       if (ev.start && ev.start.dateTime && !it.start) { const hm = ev.start.dateTime.slice(11, 16).split(':'); let h = +hm[0]; it.start = ((h + 11) % 12 + 1) + ':' + hm[1] + (h < 12 ? ' a.m.' : ' p.m.'); }

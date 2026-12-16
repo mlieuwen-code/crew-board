@@ -383,7 +383,7 @@ function applyCalendar_(st, events, from, to) {
     eventDays_(ev).forEach(k => {
       if (k < from || k >= to) return;
       const cid = ev.id + '@' + k; let it = have[cid];
-      const j = matchJob_(st, title), type = COLOR_TYPE[ev.colorId] || 'other';
+      const j = matchJob_(st, title), type = ev.colorId ? (COLOR_TYPE[ev.colorId] || 'other') : (/\baway\b/i.test(title) ? 'other' : 'deficiency');
       if (!it) { it = newItem_(); it.calId = cid; if (!st.days[k]) st.days[k] = { note: '', items: [] }; st.days[k].items.push(it); have[cid] = it; }
       it.jobId = j ? j.id : ''; it.jobName = j ? '' : title; it.type = type; it.calTitle = title;
       if (ev.start && ev.start.dateTime && !it.start) { const hm = ev.start.dateTime.slice(11, 16).split(':'); let h = +hm[0]; it.start = ((h + 11) % 12 + 1) + ':' + hm[1] + (h < 12 ? ' a.m.' : ' p.m.'); }
