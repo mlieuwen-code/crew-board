@@ -689,7 +689,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.16-1";
+var APP_VERSION="2026.12.16-2";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -966,7 +966,7 @@ function renderWeek(){
   for(var i=0;i<5;i++){
     var k=addDays(m,i),d=day(k);
     var wf=!!FOLD[k+"|W"],nsites=d.items.length;
-    h+='<div class="wday'+(k===realToday()?' today':'')+(wf?' wfolded':'')+'"><div class="wh"><button class="whead" data-a="openDay" data-k="'+k+'">'+DN[parse(k).getDay()].slice(0,3)+' <small>'+shortDate(k)+'</small></button><button class="wfold" data-a="wfold" data-k="'+k+'" aria-label="Collapse or expand '+DN[parse(k).getDay()]+'" aria-expanded="'+(!wf)+'"><span class="wcount">'+(nsites?nsites+' job'+(nsites===1?'':'s'):'')+'</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>'+wxShort(k)+(awayOn(k).length?'<div class="wempty wav">🏖 '+awayOn(k).map(esc).join(", ")+'</div>':'');
+    h+='<div class="wday'+(k===realToday()?' today':'')+(wf?' wfolded':'')+'"><div class="wh"><button class="whead" data-a="openDay" data-k="'+k+'">'+DN[parse(k).getDay()].slice(0,3)+' <small>'+shortDate(k)+'</small></button><button class="wfold" data-a="wfold" data-k="'+k+'" aria-label="Collapse or expand '+DN[parse(k).getDay()]+'" aria-expanded="'+(!wf)+'"><span class="wcount">'+(nsites?nsites+' job'+(nsites===1?'':'s'):'')+'</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>'+wxShort(k)+(awayOn(k).length?'<div class="wempty wav">🏖️ '+awayOn(k).map(esc).join(", ")+'</div>':'');
     if(d.note)h+='<div class="wempty" style="color:var(--deep)">'+esc(d.note.split("\n")[0])+'</div>';
     if(!d.items.length)h+='<div class="wempty">—</div>';
     d.items.forEach(function(it){
@@ -1254,7 +1254,7 @@ function awayOn(k){
   (state.calAway||[]).forEach(function(a){if(a.from<=k&&a.to>=k)out.push(a.title.replace(/^away\s*[-:–]\s*/i,""));});
   return out;
 }
-function awayBanner(k){var a=awayOn(k);return a.length?'<div class="awaybar">🏖 Away: '+a.map(esc).join(", ")+'</div>':'';}
+function awayBanner(k){var a=awayOn(k);return a.length?'<div class="awaybar">🏖️ Away: '+a.map(esc).join(", ")+'</div>':'';}
 function rangeText(f,t){
   var n=0,k=f;while(k<=t){var w=parse(k).getDay();if(w!==0&&w!==6)n++;k=addDays(k,1);}
   var a=DN[parse(f).getDay()].slice(0,3)+" "+shortDate(f);
