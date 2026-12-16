@@ -471,6 +471,11 @@ html[data-theme=xmas] .top .brand::after{content:"🎄";font-size:26px;line-heig
 .stick .tabs.sliding .tab{transition:transform .12s ease-out,background-color .12s,border-color .12s,color .12s}
 .stick .tabs.sliding .tab.on:not(.hov){background:var(--card);border-color:var(--line);color:inherit}
 .stick .tabs.sliding .tab.hov{background:var(--accent);border-color:var(--accent);color:var(--on,#fff);box-shadow:0 6px 16px -6px rgba(0,0,0,.45)}
+.rgrip{flex:none;width:34px;align-self:stretch;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--muted);cursor:grab;touch-action:none;margin:-8px 0 -8px -6px}
+.rrow{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.rlist.dragging .rrow{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.rlist.dragging .rrow.drag{transition:none;z-index:5;cursor:grabbing;box-shadow:0 14px 30px -10px rgba(0,0,0,.45);scale:1.03}
+.rrow.lift{scale:1.02;transition:scale .15s}
 </style>
 <style>
 #cb-splash{position:fixed;inset:0;z-index:2147483000;cursor:pointer;transition:opacity .35s ease}
@@ -684,7 +689,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.14-1";
+var APP_VERSION="2026.12.16-1";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -890,9 +895,9 @@ function renderDay(){
   if(d.note)h+='<div class="daynote">'+esc(d.note)+'</div>';
   if(!d.items.length){h+='<div class="empty">Nothing scheduled for '+longDate(cur)+' yet.'+(editing()?' Tap “+ Add job”.':'')+'</div>';return h;}
   if(reorder&&editing()&&d.items.length>1){
-    h+='<div class="rhint">'+(reorderDirty?'Saving the new order in a moment…':'Use the arrows to move jobs — the order saves itself')+'</div><div class="rlist">';
+    h+='<div class="rhint">'+(reorderDirty?'Saving the new order in a moment…':'Drag a job by its ⠿ handle (or hold it, then drag), or use the arrows. The order saves itself')+'</div><div class="rlist">';
     d.items.forEach(function(it,i){var j=itemJob(it)||{name:it.jobName||"Site"},t=typeOf(it.type);
-      h+='<div class="rrow" style="--tc:'+t.c+'"><div class="num">'+(i+1)+'</div><div class="rt"><b>'+esc(j.name)+'</b><span>'+t.n+(j.builder?' · '+esc(j.builder):'')+(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase()?' · '+esc(it.calTitle):'')+'</span></div>'+
+      h+='<div class="rrow" data-ri="'+i+'" style="--tc:'+t.c+'"><div class="rgrip" aria-hidden="true">⠿</div><div class="num">'+(i+1)+'</div><div class="rt"><b>'+esc(j.name)+'</b><span>'+t.n+(j.builder?' · '+esc(j.builder):'')+(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase()?' · '+esc(it.calTitle):'')+'</span></div>'+
         '<button class="rbtn" data-a="up" data-i="'+i+'" aria-label="Move up"'+(i===0?' disabled':'')+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button class="rbtn" data-a="down" data-i="'+i+'" aria-label="Move down"'+(i===d.items.length-1?' disabled':'')+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>';});
     return h+'</div>';
   }
@@ -1512,6 +1517,39 @@ function notifySend(btn){
 }
 
 /* ---------- events ---------- */
+/* Reorder list: drag a job to its new spot. Mouse: press and drag. Touch: the ⠿ handle drags straight away; anywhere else on the row, hold a moment first so the page can still scroll */
+(function(){
+  var D=null;
+  function rows(){return [].slice.call(document.querySelectorAll(".rlist .rrow"));}
+  function start(){var L=document.querySelector(".rlist");if(!L||!D)return;D.live=true;D.list=L;D.rows=rows();
+    D.tops=D.rows.map(function(r){return r.getBoundingClientRect().top;});D.h=D.rows[1]?D.tops[1]-D.tops[0]:D.row.offsetHeight+8;
+    L.classList.add("dragging");D.row.classList.remove("lift");D.row.classList.add("drag");D.to=D.from;if(navigator.vibrate)try{navigator.vibrate(10);}catch(e){}}
+  function move(y){var dy=y-D.y0,n=D.rows.length;D.row.style.transform="translateY("+dy+"px)";
+    var to=Math.max(0,Math.min(n-1,D.from+Math.round(dy/D.h)));
+    if(to!==D.to){D.to=to;if(navigator.vibrate)try{navigator.vibrate(4);}catch(e){}}
+    D.rows.forEach(function(r,k){if(k===D.from)return;var sh=0;if(D.from<to&&k>D.from&&k<=to)sh=-D.h;if(D.from>to&&k<D.from&&k>=to)sh=D.h;r.style.transform=sh?"translateY("+sh+"px)":"";});
+    /* near the top or bottom of the screen: scroll so long lists still work */
+    var e=48;if(y<e)scrollBy(0,-8);else if(y>innerHeight-e)scrollBy(0,8);}
+  function finish(){if(!D)return;var d0=D;D=null;clearTimeout(d0.hold);d0.row.classList.remove("lift");
+    if(!d0.live)return;d0.list.classList.remove("dragging");
+    var day=state.days[cur];if(day&&d0.to!==d0.from){var it=day.items.splice(d0.from,1)[0];day.items.splice(d0.to,0,it);reorderDirty=true;queueOrderSave();}
+    d0.rows.forEach(function(r){r.style.transform="";r.classList.remove("drag");});render();}
+  document.addEventListener("pointerdown",function(e){var r=e.target.closest&&e.target.closest(".rlist .rrow");if(!r||e.button>0||e.target.closest(".rbtn"))return;
+    var grip=!!e.target.closest(".rgrip"),touch=e.pointerType!=="mouse";
+    D={row:r,from:+r.getAttribute("data-ri"),y0:e.clientY,x0:e.clientX,id:e.pointerId,live:false,touch:touch};
+    if(grip){e.preventDefault();start();}
+    else if(touch){r.classList.add("lift");D.hold=setTimeout(function(){if(D&&!D.live)start();},350);}});
+  document.addEventListener("pointermove",function(e){if(!D||e.pointerId!==D.id)return;
+    if(!D.live){var far=Math.abs(e.clientY-D.y0)>6||Math.abs(e.clientX-D.x0)>6;
+      if(far&&D.touch){clearTimeout(D.hold);D.row.classList.remove("lift");D=null;return;}  /* a touch that moves before the hold: it's a scroll */
+      if(far)start();else return;}
+    e.preventDefault();move(e.clientY);});
+  /* while dragging by touch, stop the page from scrolling under the finger */
+  document.addEventListener("touchmove",function(e){if(D&&D.live)e.preventDefault();},{passive:false});
+  document.addEventListener("pointerup",function(e){if(D&&e.pointerId===D.id)finish();});
+  document.addEventListener("pointercancel",function(e){if(D&&D.live&&D.touch)return;finish();});
+  document.addEventListener("contextmenu",function(e){if(e.target.closest&&e.target.closest(".rlist"))e.preventDefault();});
+})();
 /* top tabs: touch and hold (or just drag) a tab, slide along, let go on the one you want (like the iPhone's segmented buttons).
    The tabs lean toward your finger as it passes, the one under it stretches a little, and they spring back when you let go */
 (function(){
