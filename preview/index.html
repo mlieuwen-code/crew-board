@@ -475,7 +475,8 @@ html[data-theme=xmas] .top .brand::after{content:"🎄";font-size:26px;line-heig
 .rgrip{flex:none;width:34px;align-self:stretch;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--muted);cursor:grab;touch-action:none;margin:-8px 0 -8px -6px}
 .rrow{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .rlist.dragging .rrow{transition:transform .18s cubic-bezier(.2,.8,.2,1)}
-.rlist.dragging .rrow.drag{transition:none;z-index:5;cursor:grabbing;box-shadow:0 14px 30px -10px rgba(0,0,0,.45);scale:1.03}
+.rlist.dragging .rrow.drag{transition:box-shadow .2s ease-out;z-index:5;cursor:grabbing;will-change:transform;box-shadow:0 22px 44px -14px rgba(0,0,0,.5),0 6px 14px -4px rgba(0,0,0,.18)}
+.rlist .rrow.settle{z-index:5;transition:transform .34s cubic-bezier(.34,1.45,.64,1),box-shadow .34s ease-out!important;box-shadow:none}
 .rrow.lift{scale:1.02;transition:scale .15s}
 </style>
 <style>
@@ -1522,29 +1523,48 @@ function notifySend(btn){
 (function(){
   var D=null;
   function rows(){return [].slice.call(document.querySelectorAll(".rlist .rrow"));}
-  function start(){var L=document.querySelector(".rlist");if(!L||!D)return;D.live=true;D.list=L;D.rows=rows();
+  /* the picked-up card hangs from your finger: it lifts, swings a little the way you move it, and drops into its spot */
+  var calm=matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches,settling=false;
+  function paint(){if(!D||!D.live)return;var P=D.p,now=performance.now(),dt=Math.min(40,now-P.t)||16;P.t=now;
+    P.vy+=((D.dy-P.ly)/dt-P.vy)*.35;P.ly=D.dy;                         /* smoothed speed, px per ms */
+    var want=calm?0:Math.max(-7,Math.min(7,P.vy*9))+(calm?0:1);        /* leans into the move, rests a hair tilted */
+    P.av+=(want-P.a)*.16;P.av*=.74;P.a+=P.av;                          /* springy swing */
+    P.s+=((calm?1.02:1.045)-P.s)*.22;
+    D.row.style.transform="translate("+D.dx+"px,"+D.dy+"px) rotate("+P.a.toFixed(2)+"deg) scale("+P.s.toFixed(3)+")";
+    D.raf=requestAnimationFrame(paint);}
+  function start(){var L=document.querySelector(".rlist");if(!L||!D||settling)return;D.live=true;D.list=L;D.rows=rows();
     D.tops=D.rows.map(function(r){return r.getBoundingClientRect().top;});D.h=D.rows[1]?D.tops[1]-D.tops[0]:D.row.offsetHeight+8;
-    L.classList.add("dragging");D.row.classList.remove("lift");D.row.classList.add("drag");D.to=D.from;if(navigator.vibrate)try{navigator.vibrate(10);}catch(e){}}
-  function move(y){var dy=y-D.y0,n=D.rows.length;D.row.style.transform="translateY("+dy+"px)";
+    L.classList.add("dragging");D.row.classList.remove("lift");D.row.classList.add("drag");D.to=D.from;D.dy=0;D.dx=0;
+    D.p={t:performance.now(),ly:0,vy:0,a:0,av:0,s:1.02};D.raf=requestAnimationFrame(paint);
+    if(navigator.vibrate)try{navigator.vibrate(10);}catch(e){}}
+  function move(y,x){var dy=y-D.y0,n=D.rows.length;D.dy=dy;
+    var mx=x-D.x0;D.dx=Math.max(-14,Math.min(14,mx*.25));             /* a little sideways give, not free-floating */
     var to=Math.max(0,Math.min(n-1,D.from+Math.round(dy/D.h)));
     if(to!==D.to){D.to=to;if(navigator.vibrate)try{navigator.vibrate(4);}catch(e){}}
     D.rows.forEach(function(r,k){if(k===D.from)return;var sh=0;if(D.from<to&&k>D.from&&k<=to)sh=-D.h;if(D.from>to&&k<D.from&&k>=to)sh=D.h;r.style.transform=sh?"translateY("+sh+"px)":"";});
     /* near the top or bottom of the screen: scroll so long lists still work */
     var e=48;if(y<e)scrollBy(0,-8);else if(y>innerHeight-e)scrollBy(0,8);}
   function finish(){if(!D)return;var d0=D;D=null;clearTimeout(d0.hold);d0.row.classList.remove("lift");
-    if(!d0.live)return;d0.list.classList.remove("dragging");
-    var day=state.days[cur];if(day&&d0.to!==d0.from){var it=day.items.splice(d0.from,1)[0];day.items.splice(d0.to,0,it);reorderDirty=true;queueOrderSave();}
-    d0.rows.forEach(function(r){r.style.transform="";r.classList.remove("drag");});render();}
+    if(!d0.live)return;cancelAnimationFrame(d0.raf);
+    function commit(){d0.list.classList.remove("dragging");
+      var day=state.days[cur];if(day&&d0.to!==d0.from){var it=day.items.splice(d0.from,1)[0];day.items.splice(d0.to,0,it);reorderDirty=true;queueOrderSave();}
+      d0.rows.forEach(function(r){r.style.transform="";r.classList.remove("drag","settle");});settling=false;render();}
+    if(calm)return commit();
+    /* drop: the card swings level and settles into its new slot, then the list redraws */
+    settling=true;d0.row.classList.remove("drag");d0.row.classList.add("settle");
+    void d0.row.offsetWidth;d0.row.style.transform="translate(0,"+((d0.to-d0.from)*d0.h)+"px) rotate(0deg) scale(1)";
+    if(navigator.vibrate)try{navigator.vibrate(6);}catch(e){}
+    setTimeout(commit,340);}
   document.addEventListener("pointerdown",function(e){var r=e.target.closest&&e.target.closest(".rlist .rrow");if(!r||e.button>0||e.target.closest(".rbtn"))return;
     var grip=!!e.target.closest(".rgrip"),touch=e.pointerType!=="mouse";
-    D={row:r,from:+r.getAttribute("data-ri"),y0:e.clientY,x0:e.clientX,id:e.pointerId,live:false,touch:touch};
+    if(settling)return;D={row:r,from:+r.getAttribute("data-ri"),y0:e.clientY,x0:e.clientX,id:e.pointerId,live:false,touch:touch};
     if(grip){e.preventDefault();start();}
     else if(touch){r.classList.add("lift");D.hold=setTimeout(function(){if(D&&!D.live)start();},350);}});
   document.addEventListener("pointermove",function(e){if(!D||e.pointerId!==D.id)return;
     if(!D.live){var far=Math.abs(e.clientY-D.y0)>6||Math.abs(e.clientX-D.x0)>6;
       if(far&&D.touch){clearTimeout(D.hold);D.row.classList.remove("lift");D=null;return;}  /* a touch that moves before the hold: it's a scroll */
       if(far)start();else return;}
-    e.preventDefault();move(e.clientY);});
+    e.preventDefault();move(e.clientY,e.clientX);});
   /* while dragging by touch, stop the page from scrolling under the finger */
   document.addEventListener("touchmove",function(e){if(D&&D.live)e.preventDefault();},{passive:false});
   document.addEventListener("pointerup",function(e){if(D&&e.pointerId===D.id)finish();});
