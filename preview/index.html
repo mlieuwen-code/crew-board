@@ -691,7 +691,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.16-2";
+var APP_VERSION="2026.12.22-1";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -1672,8 +1672,8 @@ document.addEventListener("click",function(e){
   case "markShop":var shp=b.getAttribute("data-shop")||((document.getElementById("shop-in")||{}).value||"").trim();if(!shp){toast("Type the shop name");return;}var sids=b.getAttribute("data-id").split(",");if(sids.length>1)setMarks(sids,"paint",shp);else setMark(sids[0],"paint",shp);break;
   case "markInst":var iids=b.getAttribute("data-id").split(",");if(iids.length>1)setMarks(iids,"done","","installed");else setMark(iids[0],"done","","installed");break;
   case "markDone":setMark(b.getAttribute("data-id"),"done");break;
-  case "markUndo":var uid=b.getAttribute("data-id"),xm=wFind(uid),us=xm?wStat(xm):"shop";
-    if(us==="done"&&xm.mark.shop)setMark(uid,"done","","");else if(us==="back"&&xm.mark.shop)setMark(uid,"paint",xm.mark.shop);else setMark(uid,"ready");break;
+  case "markUndo":var mid=b.getAttribute("data-id"),xm=wFind(mid),us=xm?wStat(xm):"shop";
+    if(us==="done"&&xm.mark.shop)setMark(mid,"done","","");else if(us==="back"&&xm.mark.shop)setMark(mid,"paint",xm.mark.shop);else setMark(mid,"ready");break;
   case "cover":coverModal(b.getAttribute("data-id"));break;
   case "jobsBy":jobsBy=b.getAttribute("data-v");try{localStorage.setItem("cjb-jobsby",jobsBy);}catch(x){}render();break;
   case "addColRow":readJobForm();jobDraft.colours.push({a:"",c:""});var keepTop=modalEl.scrollTop;jobFormDraw();modalEl.scrollTop=keepTop;var rows=document.querySelectorAll(".j-ca");if(rows.length)rows[rows.length-1].focus();break;
