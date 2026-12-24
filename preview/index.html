@@ -559,7 +559,10 @@ try{pin=localStorage.getItem("cjb-pin")||"";}catch(e){}
 /* crew code: needed to see the board. Entered once per phone, or saved from a link ending in ?code=XXXX */
 var code="",codeTry=false;try{code=localStorage.getItem("cjb-code")||"";}catch(e){}
 (function(){var m=location.search.match(/[?&]code=([^&#]+)/)||location.hash.match(/code=([^&]+)/);if(m){code=decodeURIComponent(m[1]).trim();try{localStorage.setItem("cjb-code",code);}catch(e){}try{history.replaceState(null,"",location.pathname);}catch(e){}}})();
-function cq(){return "&code="+encodeURIComponent(code);}
+/* this phone's pass, handed out by the script the first time the code is right: keeps the crew in while a stranger's wrong guesses have the code locked */
+var dev="";try{dev=localStorage.getItem("cjb-dev")||"";}catch(e){}
+function keepDev(r){if(r&&r.dev){dev=r.dev;try{localStorage.setItem("cjb-dev",dev);}catch(e){}}}
+function cq(){return "&code="+encodeURIComponent(code)+(dev?"&dev="+encodeURIComponent(dev):"");}
 function needCode(){loadErr="code";loaded=false;state={crew:[],jobs:[],days:{},weeks:{}};base=null;try{localStorage.removeItem("cjb-cache");}catch(e){}
   if(codeTry){codeTry=false;toast("That code didn't work");}
   /* manager phone: fetch the crew code with the saved PIN */
@@ -614,8 +617,9 @@ function load(quiet){
   if(!apiReady()){loadErr="setup";render();return;}
   if(loading)return;loading=true;if(!quiet)render();var rev0=localRev;
   fetch(API_URL+"?action=board"+cq()+"&t="+Date.now()).then(function(r){return r.json();}).then(function(res){
-    loading=false;
+    loading=false;keepDev(res);
     if(res&&res.error==="code"){needCode();return;}
+    if(res&&res.error==="codelocked"&&(codeTry||!state.jobs.length)){codeTry=false;loadErr="code";render();toast("Too many wrong codes. Try again in 15 minutes.");return;}
     if(!res||!res.ok)throw new Error(res&&res.error||"error");
     if(codeTry){codeTry=false;playSplash();}
     if(typingNote()&&loaded)return;
@@ -628,6 +632,7 @@ function load(quiet){
 }
 function post(body){
   if(body.code==null)body.code=code;
+  if(dev)body.dev=dev;
   return fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(function(r){return r.json();});
 }
 /* ---- merge before saving: keep changes made elsewhere (another phone, Claude) since this copy was loaded ---- */

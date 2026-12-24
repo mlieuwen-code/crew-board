@@ -28,6 +28,10 @@ Everything typed on a card (crew, leave-offs, to-dos, measures, notes) is kept i
 
 After changing `Code.gs` later: Deploy → Manage deployments → ✎ → Version: **New version** → Deploy (the URL stays the same).
 
+## Backups
+Before the first change of each day the board is copied to the Drive folder **Crew Job Board - backups** (newest 30 kept).
+To go back: in the Apps Script editor run `restoreBackup`. It uses the newest backup, or the day in Script property `RESTORE_DAY` (like `2026-12-24`). The board as it was is kept as "Before restore …".
+
 ## Versions
 Bump `APP_VERSION` in index.html on every change so **Check for updates** (bottom of the app) sees it.
 
