@@ -7,7 +7,14 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return; // schedule data always goes to the network
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request).then(m => m || caches.match('index.html'))));
+  const saved = () => caches.match(e.request).then(m => m || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined));
+  const fresh = fetch(e.request, { cache: 'no-cache' }).then(r => {
+    if (r.ok && r.status === 200 && !url.search) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}); }   // never keep an error page
+    return r;
+  });
+  // weak signal: after 4 seconds open the copy on the phone instead of a white screen
+  const slow = new Promise(ok => setTimeout(ok, 4000)).then(saved);
+  e.respondWith(Promise.race([fresh.catch(() => null), slow]).then(r => r && (r.ok || r.type === 'opaqueredirect') ? r : saved().then(m => m || fresh)));
 });
 
 // Push notifications sent by Matt from the board (manager)
