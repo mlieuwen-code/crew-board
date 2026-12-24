@@ -767,7 +767,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();sendAll();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!typingNote())load(true);},5*60*1000);
-var APP_VERSION="2026.12.24-1";
+var APP_VERSION="2026.12.24-2";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -1575,9 +1575,9 @@ function openForm(i){
   var f=FORMS[i];if(!f)return;
   if(/^https?:/.test(f[2])){window.open(f[2],"_blank","noopener");return;}
   if(navigator.onLine===false){toast("No signal. The safety forms need signal to open");return;}
-  var url=SAFETY_URL+(f[2]?"?f="+f[2]:"");formAt=Date.now();formSaid="";
+  var url=SAFETY_URL+"?k="+encodeURIComponent(code)+(f[2]?"&f="+f[2]:"");formAt=Date.now();formSaid="";
   if(!formEl){formEl=document.createElement("div");formEl.id="formview";document.body.appendChild(formEl);}
-  formEl.innerHTML='<div class="fbar"><button class="btn sm" data-a="closeForm">&larr; Forms</button><b>'+esc(f[0])+'</b><a class="btn sm ghost" href="'+url+'" target="_blank" rel="noopener" aria-label="Open in browser">&#8599;</a></div><div class="fnote" id="fnote">Not sent yet. Leaving now loses what you filled in. Tap Leave to go anyway.</div><div class="fload">Loading form…</div><iframe onload="var l=this.parentNode.querySelector(\'.fload\');if(l)l.remove()" src="'+url+'" title="'+esc(f[0])+'" allow="camera;geolocation"></iframe>';
+  formEl.innerHTML='<div class="fbar"><button class="btn sm" data-a="closeForm">&larr; Forms</button><b>'+esc(f[0])+'</b><a class="btn sm ghost" href="'+esc(url)+'" target="_blank" rel="noopener" aria-label="Open in browser">&#8599;</a></div><div class="fnote" id="fnote">Not sent yet. Leaving now loses what you filled in. Tap Leave to go anyway.</div><div class="fload">Loading form…</div><iframe onload="var l=this.parentNode.querySelector(\'.fload\');if(l)l.remove()" src="'+esc(url)+'" title="'+esc(f[0])+'" allow="camera;geolocation"></iframe>';
   formEl.hidden=false;document.documentElement.style.overflow="hidden";
   clearTimeout(formT);formT=setTimeout(function(){var l=formEl&&formEl.querySelector(".fload");if(l)l.textContent="Still loading. The signal may be weak here.";},12000);
 }
