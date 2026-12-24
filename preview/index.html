@@ -780,7 +780,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();sendAll();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!typingNote())load(true);},5*60*1000);
-var APP_VERSION="2026.12.24-5";
+var APP_VERSION="2026.12.24-6";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -1618,6 +1618,8 @@ var SG=(function(){
     point:box(14,-9,26,8,4)+box(-2,-10,22,20,7)+ln("M12 1h7M12 6h6",1.6,INK),
     thumb:box(1,-28,9,24,4.5)+box(-2,-10,22,20,7)+ln("M12 -4h7M12 1h7M12 6h6",1.6,INK),
     flex:'<g opacity=".55">'+box(17,-9,18,5.5,2.7)+box(17,-3.5,20,5.5,2.7)+box(17,2,18,5.5,2.7)+'</g>'+box(1,-28,9,24,4.5)+box(-2,-10,22,20,7)+ln("M12 -4h7M12 1h7M12 6h6",1.6,INK),
+    /* fist held palm up, seen from the front: curled fingers on top, thumb out to the side */
+    pup:box(4,-28,9,24,4.5)+box(-2,-11,21,22,7)+ln("M19 -5.5h-9M19 0h-9M19 5.5h-9",1.6,INK)+ln("M9 -8Q7 0 9 8",1.6,INK),
     flat:'<path d="M-2 -6L12 -7L35 -4Q39 -1 35 2L22 3Q20 9 13 8L-2 6Z" fill="'+HAND+'" stroke="'+INK+'" stroke-width="2.2" stroke-linejoin="round"/>',
     palm:box(15,-11,20,6,3)+box(15,-5.5,23,6,3)+box(15,0,22,6,3)+box(15,5.5,17,5.5,2.7)+'<g transform="rotate(-48 5 -8)">'+box(3,-11,17,7,3.5)+'</g>'+box(-2,-11,22,22,6)
   };
@@ -1661,7 +1663,7 @@ var SG=(function(){
     swing:function(){return man(130)+down(130)+out(130,"point",1)+arrow(48,32,16,32);},
     travel:function(){return side(70)+arm(70,64,96,68,122,62)+hand("palm",125,60,-75)+arrow(152,50,180,50);},
     dog:function(){return man(100)+arm(73,62,58,92,80,99)+arm(127,62,142,92,120,99)+hand("fist",82,99,0,0,1.1)+hand("fist",118,99,180,1,1.1)+ln("M94 91l10 5M94 97l10 5M96 104l8 3",2,INK);},
-    ext:function(){return man(100)+arm(73,62,54,86,72,92)+arm(127,62,146,86,128,92)+hand("thumb",74,93,90,1)+hand("thumb",126,93,90,0);},
+    ext:function(){return man(100)+arm(73,62,54,86,72,100)+arm(127,62,146,86,128,100)+hand("pup",74,104,-90,0)+hand("pup",126,104,-90,1);},
     ret:function(){return man(100)+arm(73,62,50,84,64,92)+arm(127,62,150,84,136,92)+hand("thumb",65,93,90,0)+hand("thumb",135,93,90,1);},
     ext1:function(){return side(80)+arm(80,64,94,100,126,92)+hand("thumb",128,88,-90,0)+arrow(152,56,122,56);},
     ret1:function(){return side(80)+arm(80,64,82,98,108,88)+hand("thumb",110,84,-90,1)+arrow(150,100,128,92);},
@@ -1681,13 +1683,13 @@ var SIGS={
   ["",[["stop","Stop","One arm straight out, palm down. Swing it back and forth.",1],["estop","Emergency stop","Both arms straight out, palms down. Swing both back and forth.",1]]],
   ["Load",[["hoist","Hoist (load up)","Forearm straight up, finger pointing up. Make small circles."],["lower","Lower (load down)","Arm down, finger pointing down. Make small circles."],["slow","Move slowly","Give the signal with one hand. Hold the other hand still in front of it. Hoist slowly is shown."],["dog","Dog everything","Clasp your hands in front of you. Everything holds where it is."]]],
   ["Which line",[["main","Use main hoist","Tap your fist on your hard hat, then give the normal signal."],["whip","Use whipline","Tap your elbow with the other hand, then give the normal signal."]]],
-  ["Boom",[["bup","Raise boom","Arm straight out, fingers closed, thumb up."],["bdn","Lower boom","Arm straight out, fingers closed, thumb down."],["upload","Raise boom, lower load","Thumb up. Open and close your fingers for as long as the load should move."],["dnload","Lower boom, raise load","Thumb down. Open and close your fingers for as long as the load should move."],["swing","Swing","Arm straight out, finger pointing the way the boom should swing."],["ext","Extend boom","Both fists in front of you, thumbs pointing out."],["ret","Retract boom","Both fists in front of you, thumbs pointing at each other."],["ext1","Extend boom, one hand","Fist in front of your chest, thumb tapping your chest."],["ret1","Retract boom, one hand","Fist at your chest, thumb pointing out. Tap your chest with the heel of your fist."]]],
+  ["Boom",[["bup","Raise boom","Arm straight out, fingers closed, thumb up."],["bdn","Lower boom","Arm straight out, fingers closed, thumb down."],["upload","Raise boom, lower load","Thumb up. Open and close your fingers for as long as the load should move."],["dnload","Lower boom, raise load","Thumb down. Open and close your fingers for as long as the load should move."],["swing","Swing","Arm straight out, finger pointing the way the boom should swing."],["ext","Extend boom","Both fists in front of you, palms up, thumbs pointing out."],["ret","Retract boom","Both fists in front of you, palms down, thumbs pointing at each other."],["ext1","Extend boom, one hand","Fist in front of your chest, thumb tapping your chest."],["ret1","Retract boom, one hand","Fist at your chest, thumb pointing out. Tap your chest with the heel of your fist."]]],
   ["Crane travel",[["travel","Travel","Arm out in front, hand open and raised. Push the way the crane should go."],["trk2","Travel, both tracks","Crawler cranes. Roll your fists around each other, forward or backward."],["trk1","Travel, one track","Crawler cranes. Raised fist is the side that stays locked. Circle the other fist for the side that moves."]]]
  ],
  tele:[
   ["",[["stop","Stop","One arm straight out, hand open, palm down. Swing it back and forth.",1],["estop","Emergency stop","Both arms straight out, palms down. Swing both back and forth.",1]]],
   ["Load",[["hoist","Load straight up","Forearm straight up, finger pointing up. Make small circles."],["lower","Load straight down","Arm down, finger pointing down. Make small circles."],["lout","Load out","Arm out in front, hand raised, palm facing away. Push away from you."],["lin","Load in","Arm out in front, hand raised, palm facing you. Pull toward you."],["slow","Move slowly","Give the signal with one hand. Hold the other hand still in front of it. Load up slowly is shown."],["far","This far to go","Both hands up, palms facing each other. Move them closer to show the distance left."]]],
-  ["Boom",[["bup","Raise boom","Arm straight out, fingers closed, thumb up."],["bdn","Lower boom","Arm straight out, fingers closed, thumb down."],["ext","Extend boom","Both fists in front of you, thumbs pointing out."],["ret","Retract boom","Both fists in front of you, thumbs pointing in."]]],
+  ["Boom",[["bup","Raise boom","Arm straight out, fingers closed, thumb up."],["bdn","Lower boom","Arm straight out, fingers closed, thumb down."],["ext","Extend boom","Both fists in front of you, palms up, thumbs pointing out."],["ret","Retract boom","Both fists in front of you, palms down, thumbs pointing in."]]],
   ["Forks and engine",[["tup","Tilt forks up","One arm at your side, the other angled up."],["tdn","Tilt forks down","One arm at your side, the other angled down."],["eng","Stop engine","Draw your thumb or finger across your throat."]]]
  ]};
 var sigTab="crane";
