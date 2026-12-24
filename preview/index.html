@@ -438,6 +438,19 @@ html[data-theme=xmas] .top .brand::after{content:"🎄";font-size:26px;line-heig
 .pbadge.wait{background:#FFE8C7;color:#6B3A00}
 .offwait{background:#FFF4E5;color:#6B3A00;border:2px solid #E08A00;border-radius:16px;padding:12px 16px;font-weight:600;margin-top:12px;max-width:760px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.offwait span{flex:1;min-width:180px}
 .week.wk7{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.sigwrap{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 16px calc(32px + env(safe-area-inset-bottom))}
+.sigwrap>*{max-width:1100px;margin-left:auto;margin-right:auto}
+.sigwrap h2{font-size:20px;font-weight:700;margin-top:24px;margin-bottom:8px}
+.sigrules{list-style:none;padding:12px 16px;margin-top:0;margin-bottom:16px;background:var(--card);border-radius:18px;box-shadow:0 2px 0 var(--line);font-size:16px;line-height:1.35}
+.sigrules li+li{margin-top:6px}
+.sigs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.sig{background:var(--card);border-radius:18px;box-shadow:0 2px 0 var(--line);overflow:hidden;padding-bottom:12px}
+.sig.stop{outline:4px solid #D01F1F;outline-offset:-4px}
+.sigpic{background:#EEF3F7;padding:6px}.sigpic svg{display:block;width:100%;height:auto}
+.sig b{display:block;font-size:17px;font-weight:700;line-height:1.2;padding:10px 12px 0}
+.sig p{margin:4px 0 0;padding:0 12px;font-size:15px;line-height:1.35;color:var(--ink)}
+.sigsrc{font-size:14px;line-height:1.5;color:var(--muted);margin-top:24px}.sigsrc a{color:inherit;text-decoration:underline}
+@media(max-width:560px){.sigwrap{padding-left:12px;padding-right:12px}.sigs{grid-template-columns:1fr 1fr;gap:8px}}
 .fbar .arm{background:var(--bad);color:#fff}
 .fnote{display:none;padding:8px 16px;background:#FFF4E5;color:#6B3A00;font-weight:600}
 .fload{position:absolute;left:0;right:0;top:90px;text-align:center;color:var(--muted);font-weight:600;pointer-events:none}
@@ -767,7 +780,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();sendAll();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!typingNote())load(true);},5*60*1000);
-var APP_VERSION="2026.12.24-2";
+var APP_VERSION="2026.12.24-4";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -1563,16 +1576,18 @@ var FORMS=[
  ["Fall Protection","Check gear before use","fall","#c05621","<svg viewBox='0 0 48 48' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M36 3h9'/><path d='M40.5 3v4'/><path d='M40.5 7c-2 0-3 1.5-3 3s1 3 3 3s3-1.5 3-3'/><path d='M38 12c-2 8-7 9-14 9'/><circle cx='17' cy='8' r='4'/><path d='M9 31V20a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v11'/><path d='M12 17l5 9l5-9'/><path d='M9 26h16'/><path d='M12 31v13'/><path d='M22 31v13'/><path d='M9 31h16'/></svg>"],
  ["Shop Inspection","Monthly walk-through","inspection","#4a5568","<svg viewBox='0 0 48 48' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M4 21L22 9l18 12'/><path d='M8 19v24h12'/><path d='M14 43V30h12'/><circle cx='33' cy='33' r='7'/><path d='M38 38l6 6'/></svg>"],
  ["Incident Report","Injury, near miss, damage","incident","#c62828","<svg viewBox='0 0 48 48' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M24 5L45 42H3z'/><path d='M24 18v12'/><path d='M24 36v.5'/></svg>"],
- ["Safety Data Sheets","SDS for shop chemicals","sds","#6b46c1","<svg viewBox='0 0 48 48' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M28 4H11a3 3 0 0 0-3 3v34a3 3 0 0 0 3 3h12'/><path d='M28 4l8 8h-8z'/><path d='M14 14h8M14 20h10'/><path d='M32 22v7l-8 12a2 2 0 0 0 2 3h16a2 2 0 0 0 2-3l-8-12v-7'/><path d='M30 22h8'/><path d='M27 37h14'/></svg>"]
+ ["Safety Data Sheets","SDS for shop chemicals","sds","#6b46c1","<svg viewBox='0 0 48 48' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M28 4H11a3 3 0 0 0-3 3v34a3 3 0 0 0 3 3h12'/><path d='M28 4l8 8h-8z'/><path d='M14 14h8M14 20h10'/><path d='M32 22v7l-8 12a2 2 0 0 0 2 3h16a2 2 0 0 0 2-3l-8-12v-7'/><path d='M30 22h8'/><path d='M27 37h14'/></svg>"],
+ ["Hand Signals","Crane and telehandler","signals","#0e7490","<svg viewBox='0 0 48 48' fill='none' stroke='#fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M16 26V10a3 3 0 0 1 6 0v13'/><path d='M22 22V7a3 3 0 0 1 6 0v15'/><path d='M28 23V10a3 3 0 0 1 6 0v20c0 9-5 14-12 14-6 0-9-3-12-9l-4-8a3 3 0 0 1 5-3l5 6'/></svg>"]
 ];
 function renderForms(){
-  var h='<div class="nav"><h1>Safety &amp; Forms<small>Tap a form to fill it out</small></h1></div><div class="ftiles">';
+  var h='<div class="nav"><h1>Safety &amp; Forms<small>Tap one to open it</small></h1></div><div class="ftiles">';
   FORMS.forEach(function(f,i){h+='<button class="ftile" style="--fc:'+f[3]+'" data-a="openForm" data-i="'+i+'"><span class="ic">'+f[4]+'</span><span><b>'+esc(f[0])+'</b><small>'+esc(f[1])+'</small></span></button>';});
   return h+'</div>';
 }
 var formEl=null;
 function openForm(i){
   var f=FORMS[i];if(!f)return;
+  if(f[2]==="signals"){openSignals();return;}
   if(/^https?:/.test(f[2])){window.open(f[2],"_blank","noopener");return;}
   if(navigator.onLine===false){toast("No signal. The safety forms need signal to open");return;}
   var url=SAFETY_URL+"?k="+encodeURIComponent(code)+(f[2]?"&f="+f[2]:"");formAt=Date.now();formSaid="";
@@ -1591,6 +1606,112 @@ function leaveForm(){
   closeForm();
 }
 function closeForm(){if(formEl){formEl.hidden=true;formEl.innerHTML="";}document.documentElement.style.overflow="";}
+
+/* ---------- hand signals (built in, so they open with no signal) ---------- */
+/* Every picture is drawn from a few parts: a worker facing you (or side on), arms, a hand shape, and red movement arrows. */
+var SG=(function(){
+  var INK="#1B2733",SLV="#2F5D8A",VEST="#FF7A1A",TAPE="#FFF3B0",HAND="#F2B98D",RED="#D01F1F";
+  function ln(p,w,c,x){return '<path d="'+p+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"'+(x||"")+'/>';}
+  function box(x,y,w,h,r,f,sw){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+(f||HAND)+'" stroke="'+INK+'" stroke-width="'+(sw||2.2)+'"/>';}
+  function arm(sx,sy,ex,ey,wx,wy){var p="M"+sx+" "+sy+"L"+ex+" "+ey+"L"+wx+" "+wy;return ln(p,18,INK)+ln(p,13.5,SLV);}
+  /* hand shapes point right from the wrist, thumb side up; a=angle, f=1 puts the thumb on the other side */
+  var H={
+    fist:box(-2,-10,22,20,7)+ln("M12 -4h7M12 1h7M12 6h6",1.6,INK),
+    point:box(14,-9,26,8,4)+box(-2,-10,22,20,7)+ln("M12 1h7M12 6h6",1.6,INK),
+    thumb:box(1,-28,9,24,4.5)+box(-2,-10,22,20,7)+ln("M12 -4h7M12 1h7M12 6h6",1.6,INK),
+    flex:'<g opacity=".55">'+box(17,-9,18,5.5,2.7)+box(17,-3.5,20,5.5,2.7)+box(17,2,18,5.5,2.7)+'</g>'+box(1,-28,9,24,4.5)+box(-2,-10,22,20,7)+ln("M12 -4h7M12 1h7M12 6h6",1.6,INK),
+    flat:'<path d="M-2 -6L12 -7L35 -4Q39 -1 35 2L22 3Q20 9 13 8L-2 6Z" fill="'+HAND+'" stroke="'+INK+'" stroke-width="2.2" stroke-linejoin="round"/>',
+    palm:box(15,-11,20,6,3)+box(15,-5.5,23,6,3)+box(15,0,22,6,3)+box(15,5.5,17,5.5,2.7)+'<g transform="rotate(-48 5 -8)">'+box(3,-11,17,7,3.5)+'</g>'+box(-2,-11,22,22,6)
+  };
+  function hand(t,x,y,a,f,s){return '<g transform="translate('+x+' '+y+') rotate('+a+')'+(f?' scale(1 -1)':'')+' scale('+(s||1.15)+')'+'">'+H[t]+'</g>';}
+  function head(x,y,a){return '<path d="M'+(x+9*Math.cos(a+.0))+' '+(y+9*Math.sin(a))+'L'+(x+7*Math.cos(a+2.2))+' '+(y+7*Math.sin(a+2.2))+'L'+(x+7*Math.cos(a-2.2))+' '+(y+7*Math.sin(a-2.2))+'Z" fill="'+RED+'"/>';}
+  function arrow(x1,y1,x2,y2,both){var a=Math.atan2(y2-y1,x2-x1);return ln("M"+x1+" "+y1+"L"+x2+" "+y2,4,RED)+head(x2,y2,a)+(both?head(x1,y1,a+Math.PI):"");}
+  /* part of an oval from angle d1 to d2 (degrees), arrow at the end */
+  function arc(cx,cy,rx,ry,d1,d2,both){
+    var q=Math.PI/180,P=function(d){return [cx+rx*Math.cos(d*q),cy+ry*Math.sin(d*q)];},s="",n=28,i,p;
+    for(i=0;i<=n;i++){p=P(d1+(d2-d1)*i/n);s+=(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1);}
+    var t=function(d,k){return Math.atan2(k*ry*Math.cos(d*q),-k*rx*Math.sin(d*q));},g=d2>d1?1:-1,e=P(d2),b=P(d1);
+    return ln(s,4,RED)+head(e[0],e[1],t(d2,g))+(both?head(b[0],b[1],t(d1,-g)):"");
+  }
+  function ring(x,y,rx,ry){return arc(x,y,rx,ry,-60,235);}
+  function sweep(x,y){return arc(x,y,24,17,205,335,1)+arc(x,y,24,17,155,25,1);}
+  function man(c){return ln("M"+(c-12)+" 116V160M"+(c+12)+" 116V160",23,INK)+ln("M"+(c-12)+" 116V160M"+(c+12)+" 116V160",18.5,"#4A5868")+
+    box(c-6,40,12,14,3)+'<path d="M'+(c-30)+' 60Q'+(c-28)+' 50 '+(c-12)+' 49L'+c+' 58L'+(c+12)+' 49Q'+(c+28)+' 50 '+(c+30)+' 60L'+(c+25)+' 116H'+(c-25)+'Z" fill="'+VEST+'" stroke="'+INK+'" stroke-width="2.4" stroke-linejoin="round"/>'+
+    ln("M"+(c-15)+" 53V114M"+(c+15)+" 53V114M"+(c-24)+" 98H"+(c+24),5,TAPE)+ln("M"+c+" 59V115",1.8,INK)+
+    '<circle cx="'+c+'" cy="31" r="13" fill="'+HAND+'" stroke="'+INK+'" stroke-width="2.4"/>'+
+    '<circle cx="'+(c-5)+'" cy="31" r="1.7" fill="'+INK+'"/><circle cx="'+(c+5)+'" cy="31" r="1.7" fill="'+INK+'"/>'+ln("M"+(c-4)+" 38h8",1.8,INK)+
+    '<path d="M'+(c-15)+' 25Q'+(c-15)+' 8 '+c+' 8T'+(c+15)+' 25Z" fill="#fff" stroke="'+INK+'" stroke-width="2.4"/>'+ln("M"+(c-18)+" 25H"+(c+18),4.5,INK)+ln("M"+c+" 9V19",2,INK);}
+  function side(c){return ln("M"+c+" 114V160",26,INK)+ln("M"+c+" 114V160",21,"#4A5868")+box(c-6,40,11,14,3)+
+    '<path d="M'+(c-17)+' 60Q'+(c-16)+' 49 '+c+' 49T'+(c+17)+' 62L'+(c+15)+' 116H'+(c-15)+'Z" fill="'+VEST+'" stroke="'+INK+'" stroke-width="2.4" stroke-linejoin="round"/>'+ln("M"+(c-13)+" 98H"+(c+13),5,TAPE)+
+    '<path d="M'+(c+11)+' 27L'+(c+17)+' 34L'+(c+12)+' 36" fill="'+HAND+'" stroke="'+INK+'" stroke-width="2.2"/><circle cx="'+c+'" cy="31" r="13" fill="'+HAND+'" stroke="'+INK+'" stroke-width="2.4"/><circle cx="'+(c+7)+'" cy="30" r="1.7" fill="'+INK+'"/>'+
+    '<path d="M'+(c-15)+' 25Q'+(c-15)+' 8 '+c+' 8T'+(c+14)+' 25Z" fill="#fff" stroke="'+INK+'" stroke-width="2.4"/>'+ln("M"+(c-15)+" 25H"+(c+22),4.5,INK);}
+  function down(c){return arm(c+27,62,c+34,90,c+33,112)+hand("fist",c+33,114,90,0,.8);}
+  function downL(c){return arm(c-27,62,c-34,90,c-33,112)+hand("fist",c-33,114,90,1,.8);}
+  function out(c,t,f){return arm(c-27,61,c-52,61,c-74,61)+hand(t,c-78,61,180,f);}
+  var P={
+    estop:function(){return man(100)+arm(73,61,55,61,38,61)+arm(127,61,145,61,162,61)+hand("flat",34,61,180,1)+hand("flat",166,61,0)+sweep(12,61)+sweep(188,61);},
+    stop:function(){return man(130)+down(130)+out(130,"flat",1)+sweep(30,61);},
+    hoist:function(){return man(125)+down(125)+arm(98,62,66,72,64,42)+hand("point",64,38,-90)+ring(59,2,20,7);},
+    lower:function(){return man(125)+down(125)+arm(98,62,70,70,54,84)+hand("point",52,87,92)+ring(51,130,20,7);},
+    main:function(){return man(110)+down(110)+arm(83,62,56,40,82,8)+hand("fist",85,4,12)+arrow(98,-26,98,-15);},
+    whip:function(){return man(115)+arm(88,62,58,90,56,56)+hand("fist",56,52,-90)+arm(142,62,134,98,94,95)+hand("flat",91,95,184,1)+arrow(36,114,46,103);},
+    bup:function(){return man(130)+down(130)+out(130,"thumb",1);},
+    bdn:function(){return man(130)+down(130)+out(130,"thumb",0);},
+    upload:function(){return man(130)+down(130)+out(130,"flex",1)+arc(24,61,22,20,60,140,1);},
+    dnload:function(){return man(130)+down(130)+out(130,"flex",0)+arc(24,61,22,20,-60,-140,1);},
+    slow:function(){return man(135)+arm(108,62,88,102,64,92)+hand("point",61,89,-90)+arm(162,62,140,72,96,42)+hand("flat",92,40,184,1,1.25)+ring(56,56,20,6);},
+    swing:function(){return man(130)+down(130)+out(130,"point",1)+arrow(48,32,16,32);},
+    travel:function(){return side(70)+arm(70,64,96,68,122,62)+hand("palm",125,60,-75)+arrow(152,50,180,50);},
+    dog:function(){return man(100)+arm(73,62,58,92,80,99)+arm(127,62,142,92,120,99)+hand("fist",82,99,0,0,1.1)+hand("fist",118,99,180,1,1.1)+ln("M94 91l10 5M94 97l10 5M96 104l8 3",2,INK);},
+    ext:function(){return man(100)+arm(73,62,54,86,72,92)+arm(127,62,146,86,128,92)+hand("thumb",74,93,90,1)+hand("thumb",126,93,90,0);},
+    ret:function(){return man(100)+arm(73,62,50,84,64,92)+arm(127,62,150,84,136,92)+hand("thumb",65,93,90,0)+hand("thumb",135,93,90,1);},
+    ext1:function(){return side(80)+arm(80,64,94,100,126,92)+hand("thumb",128,88,-90,0)+arrow(152,56,122,56);},
+    ret1:function(){return side(80)+arm(80,64,82,98,108,88)+hand("thumb",110,84,-90,1)+arrow(150,100,128,92);},
+    trk2:function(){return man(100)+arm(73,62,56,80,78,72)+arm(127,62,146,96,122,102)+hand("fist",82,72,0)+hand("fist",118,102,180,1)+arc(100,87,38,34,-60,60)+arc(100,87,38,34,120,240);},
+    trk1:function(){return man(115)+arm(88,62,56,66,54,34)+hand("fist",54,30,-90)+arm(142,62,160,94,132,94)+hand("fist",128,94,180,1)+arc(117,94,24,24,-50,235);},
+    lout:function(){return side(70)+arm(70,64,96,68,122,62)+hand("palm",125,60,-80)+arrow(152,50,180,50);},
+    lin:function(){return side(70)+arm(70,64,96,68,122,62)+hand("palm",125,60,-80,1)+arrow(186,50,160,50);},
+    tup:function(){return man(130)+down(130)+arm(103,61,82,40,64,22)+hand("flat",61,19,225,1);},
+    tdn:function(){return man(130)+down(130)+arm(103,63,82,84,66,100)+hand("flat",63,103,135,1);},
+    far:function(){return man(100)+arm(73,62,50,84,46,46)+arm(127,62,150,84,154,46)+hand("flat",46,42,-90,0,1.1)+hand("flat",154,42,-90,1,1.1)+arrow(16,20,32,20)+arrow(184,20,168,20);},
+    eng:function(){return man(110)+down(110)+arm(83,62,56,76,78,56)+hand("flat",82,53,-3,0,1)+arrow(146,44,172,44);}
+  };
+  return function(k){return '<svg viewBox="'+(k==="main"?"-14 -30 228 166":"-14 -20 228 166")+'" role="img" aria-hidden="true">'+P[k]()+'</svg>';};
+})();
+var SIGS={
+ crane:[
+  ["",[["stop","Stop","One arm straight out, palm down. Swing it back and forth.",1],["estop","Emergency stop","Both arms straight out, palms down. Swing both back and forth.",1]]],
+  ["Load",[["hoist","Hoist (load up)","Forearm straight up, finger pointing up. Make small circles."],["lower","Lower (load down)","Arm down, finger pointing down. Make small circles."],["slow","Move slowly","Give the signal with one hand. Hold the other hand still in front of it. Hoist slowly is shown."],["dog","Dog everything","Clasp your hands in front of you. Everything holds where it is."]]],
+  ["Which line",[["main","Use main hoist","Tap your fist on your hard hat, then give the normal signal."],["whip","Use whipline","Tap your elbow with the other hand, then give the normal signal."]]],
+  ["Boom",[["bup","Raise boom","Arm straight out, fingers closed, thumb up."],["bdn","Lower boom","Arm straight out, fingers closed, thumb down."],["upload","Raise boom, lower load","Thumb up. Open and close your fingers for as long as the load should move."],["dnload","Lower boom, raise load","Thumb down. Open and close your fingers for as long as the load should move."],["swing","Swing","Arm straight out, finger pointing the way the boom should swing."],["ext","Extend boom","Both fists in front of you, thumbs pointing out."],["ret","Retract boom","Both fists in front of you, thumbs pointing at each other."],["ext1","Extend boom, one hand","Fist in front of your chest, thumb tapping your chest."],["ret1","Retract boom, one hand","Fist at your chest, thumb pointing out. Tap your chest with the heel of your fist."]]],
+  ["Crane travel",[["travel","Travel","Arm out in front, hand open and raised. Push the way the crane should go."],["trk2","Travel, both tracks","Crawler cranes. Roll your fists around each other, forward or backward."],["trk1","Travel, one track","Crawler cranes. Raised fist is the side that stays locked. Circle the other fist for the side that moves."]]]
+ ],
+ tele:[
+  ["",[["stop","Stop","One arm straight out, hand open, palm down. Swing it back and forth.",1],["estop","Emergency stop","Both arms straight out, palms down. Swing both back and forth.",1]]],
+  ["Load",[["hoist","Load straight up","Forearm straight up, finger pointing up. Make small circles."],["lower","Load straight down","Arm down, finger pointing down. Make small circles."],["lout","Load out","Arm out in front, hand raised, palm facing away. Push away from you."],["lin","Load in","Arm out in front, hand raised, palm facing you. Pull toward you."],["slow","Move slowly","Give the signal with one hand. Hold the other hand still in front of it. Load up slowly is shown."],["far","This far to go","Both hands up, palms facing each other. Move them closer to show the distance left."]]],
+  ["Boom",[["bup","Raise boom","Arm straight out, fingers closed, thumb up."],["bdn","Lower boom","Arm straight out, fingers closed, thumb down."],["ext","Extend boom","Both fists in front of you, thumbs pointing out."],["ret","Retract boom","Both fists in front of you, thumbs pointing in."]]],
+  ["Forks and engine",[["tup","Tilt forks up","One arm at your side, the other angled up."],["tdn","Tilt forks down","One arm at your side, the other angled down."],["eng","Stop engine","Draw your thumb or finger across your throat."]]]
+ ]};
+var sigTab="crane";
+function sigHtml(){
+  var link=function(u,t){return '<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>';};
+  var h='<div class="seg"><button class="tab'+(sigTab==="crane"?" on":"")+'" data-a="sigTab" data-v="crane" aria-pressed="'+(sigTab==="crane")+'">Crane</button><button class="tab'+(sigTab==="tele"?" on":"")+'" data-a="sigTab" data-v="tele" aria-pressed="'+(sigTab==="tele")+'">Telehandler</button></div>'+
+    '<ul class="sigrules"><li><b>Anyone can signal Stop.</b> The operator must stop for it.</li><li>One qualified signaller gives all the other signals.</li><li>If the operator loses sight of you or isn’t sure, everything stops.</li><li>Go over the signals together before the first lift.</li></ul>';
+  SIGS[sigTab].forEach(function(g){
+    if(g[0])h+='<h2>'+g[0]+'</h2>';
+    h+='<div class="sigs">'+g[1].map(function(s){return '<div class="sig'+(s[3]?" stop":"")+'"><div class="sigpic">'+SG(s[0])+'</div><b>'+esc(s[1])+'</b><p>'+esc(s[2])+'</p></div>';}).join("")+'</div>';
+  });
+  return h+'<p class="sigsrc">'+(sigTab==="crane"?'If the crane company or the site uses a different chart, follow theirs.':'If the chart in the machine’s manual is different, follow the manual.')+' If hand signals can’t be seen clearly, use a radio.<br>Drawn from '+
+    (sigTab==="crane"?link("https://www.ihsa.ca/hand-signals-hoisting-crane-operations","IHSA")+' and '+link("https://lni.wa.gov/forms-publications/FSP0-910-000.pdf","Washington L&amp;I")+' crane charts.':'the '+link("https://www.manualslib.com/manual/3021953/Gradall-534b-9.html?page=38","Gradall")+' and '+link("https://www.manualslib.com/manual/1210236/Jlg-G5-18a.html?page=159","JLG")+' telehandler manuals.')+
+    ' Rules: '+link("https://www.worksafebc.com/en/law-policy/occupational-health-safety/searchable-ohs-regulation/ohs-regulation/part-14-cranes-and-hoists","WorkSafeBC Part 14")+'.</p>';
+}
+function openSignals(){
+  formSaid="sent";clearTimeout(formT);
+  if(!formEl){formEl=document.createElement("div");formEl.id="formview";document.body.appendChild(formEl);}
+  formEl.innerHTML='<div class="fbar"><button class="btn sm" data-a="closeForm">&larr; Forms</button><b>Hand Signals</b></div><div class="sigwrap" id="sigwrap">'+sigHtml()+'</div>';
+  formEl.hidden=false;document.documentElement.style.overflow="hidden";
+}
+function setSigTab(v){if(!SIGS[v])return;sigTab=v;var w=document.getElementById("sigwrap");if(w){w.innerHTML=sigHtml();w.scrollTop=0;}}
 
 /* ---------- push notifications ---------- */
 /* Web Push done in the browser: the manager's app signs (VAPID, ES256) and encrypts (RFC 8291 aes128gcm) each message with
@@ -1765,6 +1886,7 @@ document.addEventListener("click",function(e){
   case "go":go(b.getAttribute("data-v"),view==="jobs"||view==="crew"||view==="off"||view==="forms"?null:cur);break;
   case "openForm":openForm(i);break;
   case "closeForm":leaveForm();break;
+  case "sigTab":setSigTab(b.getAttribute("data-v"));break;
   case "offSend":offSend(b);break;
   case "offSet":offSet(b.getAttribute("data-id"),b.getAttribute("data-s"),b);break;
   case "toggleEdit":if(reorder)endReorder();if(editing()){editMode=false;}else if(!pin){askPin();break;}else{editMode=true;}try{localStorage.setItem("cjb-edit",editMode?"1":"0");}catch(x){}render();break;
