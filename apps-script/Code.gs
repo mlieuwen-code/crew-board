@@ -118,18 +118,20 @@ function doPost(e) {
     if (body.action === 'coverMark') return withLock_(() => {
       const id = String(body.id || ''), s = String(body.status || '');
       if (!/^[\w-]{10,80}$/.test(id) || ['paint', 'done', 'ready'].indexOf(s) < 0) return json_({ ok: false, error: 'bad request' });
-      const m = coverMarks_();
-      if (s === 'ready') delete m[id];
-      else m[id] = { s: s, shop: String(body.shop || (m[id] && m[id].shop) || '').trim().slice(0, 40), by: String(body.by || '').trim().slice(0, 40), at: Date.now() };
+      const m = coverMarks_(), now = Date.now(), at = Math.min(Number(body.at) || now, now);   // when it was tapped: a phone with no signal sends it later
+      if (m[id] && m[id].at > at) return json_({ ok: true, newer: true, mark: m[id].s === 'ready' ? null : m[id] });   // marked again since, from another phone
+      if (s === 'ready') m[id] = { s: 'ready', at: at };
+      else m[id] = { s: s, shop: String(body.shop || (m[id] && m[id].shop) || '').trim().slice(0, 40), by: String(body.by || '').trim().slice(0, 40), at: at };
       saveCoverMarks_(m);
-      return json_({ ok: true, mark: m[id] || null });
+      return json_({ ok: true, mark: s === 'ready' ? null : m[id] });
     });
     if (body.action === 'requestOff') return withLock_(() => {
       const r = body.request || {};
       const name = String(r.name || '').trim().slice(0, 60), from = String(r.from || ''), to = String(r.to || r.from || '');
       if (!name || !/^\d{4}-\d\d-\d\d$/.test(from) || !/^\d{4}-\d\d-\d\d$/.test(to) || to < from) return json_({ ok: false, error: 'Fill in your name and the dates' });
-      const st = readState_();
-      const item = { id: Utilities.getUuid().slice(0, 8), name: name, from: from, to: to, note: String(r.note || '').slice(0, 300), status: 'pending', created: Date.now() };
+      const st = readState_(), rid = String(r.id || '').replace(/[^\w-]/g, '').slice(0, 20);
+      if (rid && st.timeOff.some(t => t.id === rid)) return json_({ ok: true });   // the same request sent twice (weak signal)
+      const item = { id: rid || Utilities.getUuid().slice(0, 8), name: name, from: from, to: to, note: String(r.note || '').slice(0, 300), status: 'pending', created: Date.now() };
       st.timeOff.push(item); writeState_(st);
       try { emailRequest_(item); } catch (err) { console.warn('email failed: ' + err); }
       return json_({ ok: true });
@@ -162,8 +164,12 @@ function doPost(e) {
       const lock = LockService.getScriptLock();
       lock.waitLock(20000);
       try {
-        const st = body.state || {};
-        st.timeOff = readState_().timeOff;   // time-off requests are only changed by their own actions
+        const st = body.state, now = readState_();
+        if (!st || !Array.isArray(st.crew) || !Array.isArray(st.jobs) || !st.days || typeof st.days !== 'object' || !st.weeks) return json_({ ok: false, error: 'bad request' });
+        if (now.jobs.length > 2 && !st.jobs.length) return json_({ ok: false, error: 'That would empty the board, so it was not saved' });
+        // the app says which board it added its changes to; if someone saved since, it reads that one first and tries again
+        if (body.was != null && now.updatedAt && Number(body.was) !== now.updatedAt) return json_({ ok: false, error: 'changed' });
+        st.timeOff = now.timeOff;   // time-off requests are only changed by their own actions
         delete st.calAway; delete st.calError;
         st.updatedAt = Date.now();
         writeState_(st);
@@ -202,26 +208,27 @@ function weldedList_() {
     keep[x.id] = 1; delete x.f;
   });
   Object.keys(store).forEach(k => { if (!keep[k]) { delete store[k]; dirty = true; } });
-  if (dirty) saveCoverStore_(store);
+  if (dirty) withLock_(() => saveCoverStore_(store));
   const marks = coverMarks_();
-  out.forEach(x => { if (marks[x.id]) x.mark = marks[x.id]; });
+  out.forEach(x => { if (marks[x.id] && marks[x.id].s !== 'ready') x.mark = marks[x.id]; });
   return { ok: true, sheets: out, more: more };
 }
 // Cover sheets already read, kept in a small JSON file next to the board data so each workbook is only opened once
 function coverFile_() {
   const props = PropertiesService.getScriptProperties(), id = props.getProperty('COVER_FILE_ID');
-  if (id) { try { return DriveApp.getFileById(id); } catch (x) {} }
+  if (id) return openFile_(id);
   const f = DriveApp.createFile('Crew Job Board - cover sheets.json', '{}', 'application/json');
   props.setProperty('COVER_FILE_ID', f.getId()); return f;
 }
 // where each cover sheet's rails are (at a paint shop / done), in a small JSON file next to the board data
 function marksFile_() {
   const props = PropertiesService.getScriptProperties(), id = props.getProperty('MARKS_FILE_ID');
-  if (id) { try { return DriveApp.getFileById(id); } catch (x) {} }
+  if (id) return openFile_(id);
   const f = DriveApp.createFile('Crew Job Board - cover sheet status.json', '{}', 'application/json');
   props.setProperty('MARKS_FILE_ID', f.getId()); return f;
 }
-function coverMarks_() { try { return JSON.parse(marksFile_().getBlob().getDataAsString() || '{}'); } catch (x) { return {}; } }
+// If the file can't be read this stops with an error (nothing is saved), instead of carrying on with an empty list and saving that.
+function coverMarks_() { return readJson_(marksFile_()); }
 function saveCoverMarks_(m) {
   const cut = Date.now() - 120 * 864e5; Object.keys(m).forEach(k => { if (!m[k] || m[k].at < cut) delete m[k]; });   // forget marks after ~4 months
   marksFile_().setContent(JSON.stringify(m));
@@ -290,14 +297,23 @@ function readCover_(file) {
 function dataFile_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('DATA_FILE_ID');
-  if (id) { try { return DriveApp.getFileById(id); } catch (x) {} }
+  if (id) return openFile_(id);
   const found = DriveApp.getFilesByName(DATA_FILE_NAME);
   const f = found.hasNext() ? found.next() : DriveApp.createFile(DATA_FILE_NAME, JSON.stringify(SEED), 'application/json');
   props.setProperty('DATA_FILE_ID', f.getId());
   return f;
 }
+// Opens a data file, trying again when Google has a hiccup. Never makes a new one in its place: that would start an empty board.
+function openFile_(id) {
+  for (let i = 0; ; i++) { try { return DriveApp.getFileById(id); } catch (x) { if (i >= 2) throw new Error('Google Drive didn\'t answer, try again'); Utilities.sleep(400 * (i + 1)); } }
+}
+function readJson_(file) {
+  const t = file.getBlob().getDataAsString();
+  if (!t) throw new Error('The data file came back empty, nothing was changed');
+  return JSON.parse(t);
+}
 function readState_() {
-  const st = JSON.parse(dataFile_().getBlob().getDataAsString() || '{}');
+  const st = readJson_(dataFile_());
   st.crew = st.crew || []; st.jobs = st.jobs || []; st.days = st.days || {}; st.weeks = st.weeks || {}; st.timeOff = st.timeOff || [];
   return st;
 }
@@ -363,7 +379,11 @@ function addDays_(k, n) { const p = k.split('-'); const d = new Date(+p[0], +p[1
 function weekday_(k) { const p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); }
 function eventDays_(ev) {
   const out = [], s = ev.start || {}, e = ev.end || {};
-  if (s.date) { let k = s.date; const end = e.date || addDays_(k, 1); while (k < end) { const w = weekday_(k); if (w !== 0 && w !== 6) out.push(k); k = addDays_(k, 1); } }
+  if (s.date) {
+    const all = []; let k = s.date; const end = e.date || addDays_(k, 1);
+    while (k < end) { const w = weekday_(k); all.push(k); if (w !== 0 && w !== 6) out.push(k); k = addDays_(k, 1); }
+    if (!out.length) return all;   // booked only on a Saturday / Sunday: that's weekend work, show it
+  }
   else if (s.dateTime) out.push(s.dateTime.slice(0, 10));
   return out;
 }
@@ -371,6 +391,10 @@ function newItem_() { return { id: Utilities.getUuid().slice(0, 8), jobId: '', t
 function applyCalendar_(st, events, from, to) {
   const keep = {}, have = {};
   Object.keys(st.days).forEach(k => { if (k < from || k >= to) return; (st.days[k].items || []).forEach(it => { if (it.calId) have[it.calId] = it; }); });
+  // an event moved to another day keeps what was typed on its card (crew, notes, leave-offs)
+  const live = {}, loose = {};
+  events.forEach(ev => { if (ev.colorId !== '8' && (ev.summary || '').trim()) eventDays_(ev).forEach(k => { live[ev.id + '@' + k] = 1; }); });
+  Object.keys(have).sort().forEach(cid => { if (!live[cid]) { const id = cid.slice(0, cid.lastIndexOf('@')); (loose[id] = loose[id] || []).push(cid); } });
   events.forEach(ev => {
     if (ev.colorId === '8') return;
     const title = (ev.summary || '').trim(); if (!title) return;
@@ -378,9 +402,16 @@ function applyCalendar_(st, events, from, to) {
       if (k < from || k >= to) return;
       const cid = ev.id + '@' + k; let it = have[cid];
       const j = matchJob_(st, title), type = ev.colorId ? (COLOR_TYPE[ev.colorId] || 'other') : (/\baway\b/i.test(title) ? 'other' : 'deficiency');   // calendar's default colour = deficiency
-      if (!it) { it = newItem_(); it.calId = cid; if (!st.days[k]) st.days[k] = { note: '', items: [] }; st.days[k].items.push(it); have[cid] = it; }
+      if (!it) {
+        const old = (loose[ev.id] || []).shift();
+        if (old) { it = have[old]; const ok = old.slice(old.lastIndexOf('@') + 1); st.days[ok].items = st.days[ok].items.filter(x => x !== it); if (!st.days[ok].items.length && !st.days[ok].note) delete st.days[ok]; }
+        else it = newItem_();
+        it.calId = cid; if (!st.days[k]) st.days[k] = { note: '', items: [] }; st.days[k].items.push(it); have[cid] = it;
+      }
       it.jobId = j ? j.id : ''; it.jobName = j ? '' : title; it.type = type; it.calTitle = title;
-      if (ev.start && ev.start.dateTime && !it.start) { const hm = ev.start.dateTime.slice(11, 16).split(':'); let h = +hm[0]; it.start = ((h + 11) % 12 + 1) + ':' + hm[1] + (h < 12 ? ' a.m.' : ' p.m.'); }
+      if (ev.start && ev.start.dateTime) { const hm = ev.start.dateTime.slice(11, 16).split(':'); let h = +hm[0]; const t = ((h + 11) % 12 + 1) + ':' + hm[1] + (h < 12 ? ' a.m.' : ' p.m.');
+        if (!it.start || it.start === it.calStart) it.start = t;   // follows the calendar unless a time was typed on the card
+        it.calStart = t; }
       keep[cid] = 1;
     });
   });
@@ -409,11 +440,12 @@ function emailRequest_(x) {
     to: NOTIFY_EMAIL,
     name: 'Time Off Request Line',
     subject: 'Time off request: ' + x.name + ' · ' + when,
-    htmlBody: '<p><b>' + x.name + '</b> has asked for time off.</p>' +
-      '<p><b>When:</b> ' + when + '<br><b>Reason:</b> ' + (x.note ? x.note.replace(/</g, '&lt;') : '—') + '</p>' +
+    htmlBody: '<p><b>' + h_(x.name) + '</b> has asked for time off.</p>' +
+      '<p><b>When:</b> ' + when + '<br><b>Reason:</b> ' + (x.note ? h_(x.note) : '—') + '</p>' +
       '<p><a href="' + APP_URL + '#off">Open the Time Off tab</a> (tap the logo 5 times to unlock) to approve or decline.</p>'
   });
 }
+function h_(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function withLock_(fn) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { return fn(); } finally { lock.releaseLock(); }
