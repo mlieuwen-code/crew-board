@@ -432,6 +432,14 @@ html[data-theme=xmas] .top .brand::after{content:"🎄";font-size:26px;line-heig
 #formview .fbar{display:flex;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) 16px 8px;background:var(--card);box-shadow:0 2px 0 var(--line)}
 #formview .fbar b{flex:1;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #formview iframe{flex:1;width:100%;border:0;background:var(--bg)}
+.unsent{background:#FFF4E5;color:#6B3A00;border:2px solid #E08A00;border-radius:16px;padding:10px 16px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 16px}
+.toast{max-width:min(520px,calc(100vw - 32px));width:max-content;border-radius:22px!important}
+.unsent span{flex:1;min-width:200px}
+.pbadge.wait{background:#FFE8C7;color:#6B3A00}
+.offwait{background:#FFF4E5;color:#6B3A00;border:2px solid #E08A00;border-radius:16px;padding:12px 16px;font-weight:600;margin-top:12px;max-width:760px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.offwait span{flex:1;min-width:180px}
+.week.wk7{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.fbar .arm{background:var(--bad);color:#fff}
+.fnote{display:none;padding:8px 16px;background:#FFF4E5;color:#6B3A00;font-weight:600}
 .fload{position:absolute;left:0;right:0;top:90px;text-align:center;color:var(--muted);font-weight:600;pointer-events:none}
 .updrow{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:8px 0 24px;color:var(--muted);font-size:13px;font-weight:500}
 .rlist{display:flex;flex-direction:column;gap:8px}
@@ -561,14 +569,16 @@ var code="",codeTry=false;try{code=localStorage.getItem("cjb-code")||"";}catch(e
 (function(){var m=location.search.match(/[?&]code=([^&#]+)/)||location.hash.match(/code=([^&]+)/);if(m){code=decodeURIComponent(m[1]).trim();try{localStorage.setItem("cjb-code",code);}catch(e){}try{history.replaceState(null,"",location.pathname);}catch(e){}}})();
 /* this phone's pass, handed out by the script the first time the code is right: keeps the crew in while a stranger's wrong guesses have the code locked */
 var dev="";try{dev=localStorage.getItem("cjb-dev")||"";}catch(e){}
-function keepDev(r){if(r&&r.dev){dev=r.dev;try{localStorage.setItem("cjb-dev",dev);}catch(e){}}}
+function keepDev(r){if(r&&r.dev){dev=r.dev;try{localStorage.setItem("cjb-dev",dev);}catch(e){}}return r;}
 function cq(){return "&code="+encodeURIComponent(code)+(dev?"&dev="+encodeURIComponent(dev):"");}
-function needCode(){loadErr="code";loaded=false;state={crew:[],jobs:[],days:{},weeks:{}};base=null;try{localStorage.removeItem("cjb-cache");}catch(e){}
+function needCode(){persist();   /* anything not sent yet stays on the phone until the code is back in */
+  loadErr="code";loaded=false;dirty=false;state=fixState();base=null;try{localStorage.removeItem("cjb-cache");}catch(e){}
   if(codeTry){codeTry=false;toast("That code didn't work");}
   /* manager phone: fetch the crew code with the saved PIN */
   if(pin&&!needCode.tried){needCode.tried=true;post({action:"checkPin",pin:pin}).then(function(r){if(r&&r.ok&&r.crewCode){code=r.crewCode;try{localStorage.setItem("cjb-code",code);}catch(e){}load();}}).catch(function(){});}
   render();}
-if(!state.crew)state.crew=[];if(!state.jobs)state.jobs=[];if(!state.days)state.days={};if(!state.weeks)state.weeks={};
+function fixState(x){x=x&&typeof x==="object"?x:{};if(!x.crew)x.crew=[];if(!x.jobs)x.jobs=[];if(!x.days)x.days={};if(!x.weeks)x.weeks={};return x;}
+state=fixState(state);
 var root=document.getElementById("root"),modalEl=document.getElementById("modal");
 
 var editMode=false;try{editMode=localStorage.getItem("cjb-edit")==="1";}catch(e){}
@@ -605,6 +615,10 @@ function matchJob(title){
 }
 function itemJob(it){return (it.jobManual&&job(it.jobManual))||(it.calId&&it.calTitle?matchJob(it.calTitle):null)||job(it.jobId);}
 function crewName(id){for(var i=0;i<state.crew.length;i++)if(state.crew[i].id===id)return state.crew[i].name;return "?";}
+/* the work type picked by hand on a calendar card wins over the calendar's colour */
+function itType(it){return it.typeManual||it.type;}
+function crewOf(it){return (it.crew||[]).filter(function(c){return state.crew.some(function(x){return x.id===c;});});}
+function idxOf(k,m){var a=day(k).items;for(var i=0;i<a.length;i++)if(mk(a[i])===m)return i;return -1;}
 function day(k){return state.days[k]||{note:"",items:[]};}
 function lines(s){return String(s||"").split(/\n/).map(function(x){return x.replace(/^\s*[-•*]\s*/,"").trim();}).filter(Boolean);}
 function phoneLinks(t){return esc(t).replace(/(\+?1[\s.-]?)?\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})/g,function(m0,p,a,b,c){return '<a class="tel" href="tel:+1'+a+b+c+'">'+m0+'</a>';});}
@@ -613,27 +627,36 @@ function editing(){return editMode&&!!pin;}
 
 /* ---------- server (Google Apps Script) ---------- */
 function apiReady(){return API_URL&&API_URL.indexOf("__")!==0;}
+/* every request gives up after a while, so one that hangs on weak signal can't block the ones after it */
+function req(url,opt,ms){
+  var c=window.AbortController?new AbortController():null,t;opt=opt||{};if(c)opt.signal=c.signal;
+  return Promise.race([fetch(url,opt).then(function(r){return r.json();}),new Promise(function(ok,no){t=setTimeout(function(){no(new Error("timeout"));if(c)c.abort();},ms||45000);})])
+    .then(function(v){clearTimeout(t);return v;},function(e){clearTimeout(t);throw e;});
+}
+function getBoard(){return req(API_URL+"?action=board"+cq()+"&t="+Date.now()).then(keepDev);}
+/* a board with no jobsites when we had plenty means Google didn't read the file properly: never take it or save over it */
+function badBoard(srv){return !srv||!!(base&&base.jobs&&base.jobs.length>2&&!(srv.jobs&&srv.jobs.length));}
 function load(quiet){
   if(!apiReady()){loadErr="setup";render();return;}
   if(loading)return;loading=true;if(!quiet)render();var rev0=localRev;
-  fetch(API_URL+"?action=board"+cq()+"&t="+Date.now()).then(function(r){return r.json();}).then(function(res){
-    loading=false;keepDev(res);
+  getBoard().then(function(res){
+    loading=false;
     if(res&&res.error==="code"){needCode();return;}
     if(res&&res.error==="codelocked"&&(codeTry||!state.jobs.length)){codeTry=false;loadErr="code";render();toast("Too many wrong codes. Try again in 15 minutes.");return;}
-    if(!res||!res.ok)throw new Error(res&&res.error||"error");
+    if(!res||!res.ok||badBoard(res.state))throw new Error(res&&res.error||"error");
     if(codeTry){codeTry=false;playSplash();}
-    if(typingNote()&&loaded)return;
-    if(loaded&&(saving||pendingSave||reorderDirty||localRev!==rev0)){render();return;}
-    if(!modalEl.hidden&&loaded){render();return;}
-    state=res.state;base=deep(state);loaded=true;loadErr="";if(editing())loadOffList();
-    try{localStorage.setItem("cjb-cache",JSON.stringify(state));}catch(e){}
-    render();
-  }).catch(function(e){loading=false;loadErr=navigator.onLine===false?"offline":"error";render();});
+    if(!dirty)restoreUnsent();
+    loadErr="";
+    /* a save is on its way, or finished after this copy was asked for: this copy is older than what's on screen */
+    if(loaded&&(saving||(!dirty&&localRev!==rev0))){softRender();return;}
+    if(loaded&&!dirty&&(typingNote()||!modalEl.hidden)){softRender();return;}
+    take(res.state);loaded=true;if(editing())loadOffList();
+    softRender();if(dirty)pushSave();
+  }).catch(function(){loading=false;loadErr=navigator.onLine===false?"offline":"error";softRender();});
 }
-function post(body){
-  if(body.code==null)body.code=code;
-  if(dev)body.dev=dev;
-  return fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(function(r){return r.json();});
+function post(body,ms){
+  if(body.code==null)body.code=code;if(dev)body.dev=dev;
+  return req(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)},ms||60000);
 }
 /* ---- merge before saving: keep changes made elsewhere (another phone, Claude) since this copy was loaded ---- */
 var base=null;
@@ -662,41 +685,89 @@ function m3(b,l,r){
   }
   return l;
 }
-function latestMerged(){
-  if(!base)return Promise.resolve(state);
-  return fetch(API_URL+"?action=board"+cq()+"&t="+Date.now()).then(function(r){return r.json();}).then(function(res){
-    if(!res||!res.ok||!res.state)return state;
-    var m=m3(base,state,res.state);
-    ["calAway","calError","calSync","timeOff"].forEach(function(k){if(k in res.state)m[k]=res.state[k];});
-    return m;
-  }).catch(function(){return state;});
+/* server copy + whatever was changed on this phone since its last server copy */
+function withMine(srv){
+  srv=fixState(deep(srv));if(!dirty)return srv;
+  var m=m3(base||fixState(),state,srv);
+  ["calAway","calError","calSync","timeOff"].forEach(function(k){if(k in srv)m[k]=srv[k];else delete m[k];});
+  return m;
 }
-function adopt(m){if(m!==state&&!same(m,state))state=m;}
-var saving=false,pendingSave=null,localRev=0;
-function saveNext(){if(pendingNote){var pn=pendingNote;pendingNote=null;noteSave(pn,true);return;}if(pendingSave){var pm=pendingSave;pendingSave=null;save(pm===true?undefined:pm);}}
+/* a calendar card that was never saved gets a new id from the server every time: give the server copy the ids used here */
+function alignIds(b,st){Object.keys(b.days).forEach(function(k){var d=st.days[k];if(!d)return;var by={};(d.items||[]).forEach(function(x){if(x.calId)by[x.calId]=x.id;});(b.days[k].items||[]).forEach(function(x){if(x.calId&&by[x.calId])x.id=by[x.calId];});});return b;}
+function take(srv){var m=withMine(srv);base=alignIds(fixState(deep(srv)),m);state=m;boardAt=Date.now();persist();}
+/* ---- saving ----
+   A change is written to this phone first and stays there, marked as not sent, until Google answers that it has it.
+   No signal, a closed app or a dead battery can't lose it: it goes out on its own when there's signal again. */
+var UNSENT="cjb-unsent",dirty=false,saving=false,saveErr="",saveMsg="",retryT=null,retryN=0,localRev=0,boardAt=0;
+try{boardAt=+localStorage.getItem("cjb-at")||0;}catch(e){}
+function persist(){
+  try{if(loadErr!=="code"){localStorage.setItem("cjb-cache",JSON.stringify(state));localStorage.setItem("cjb-at",String(boardAt));}}catch(e){}
+  try{if(dirty)localStorage.setItem(UNSENT,JSON.stringify({at:Date.now(),base:base,state:state}));else if(loadErr!=="code")localStorage.removeItem(UNSENT);}catch(e){}
+}
+function restoreUnsent(){var u=null;try{u=JSON.parse(localStorage.getItem(UNSENT)||"null");}catch(e){}
+  if(!u||!u.state)return false;state=fixState(u.state);base=u.base?fixState(u.base):null;dirty=true;localRev++;return true;}
+function markDirty(){localRev++;dirty=true;state.updatedAt=Date.now();persist();}
 function save(msg){
-  localRev++;state.updatedAt=Date.now();render();
-  try{localStorage.setItem("cjb-cache",JSON.stringify(state));}catch(e){}
+  markDirty();render();
   if(!apiReady()){toast("Not connected yet");return;}
-  if(saving){pendingSave=msg||true;return;}
-  saving=true;toast("Saving…");var pin0=pin;
-  var sent=null;
-  latestMerged().then(function(m){adopt(m);sent=deep(state);return post({action:"save",pin:pin0,state:state});}).then(function(res){
-    saving=false;setTimeout(saveNext,0);
-    if(res&&res.ok){state.updatedAt=res.updatedAt;sent.updatedAt=res.updatedAt;base=sent;try{localStorage.setItem("cjb-cache",JSON.stringify(state));}catch(e){}toast(msg||"Saved — the crew can see it");render();}
-    else if(res&&res.error==="locked"){toast("PIN locked for a few minutes (too many wrong tries) — not saved");}
-    else if(res&&res.error==="wrong pin"){pin="";try{localStorage.removeItem("cjb-pin");}catch(e){}editMode=false;render();toast("PIN changed — enter it again");}
-    else toast("Couldn't save — try again");
-  }).catch(function(){saving=false;toast("Couldn't save — check your signal and try again");setTimeout(saveNext,0);});
+  saveMsg=msg||"Saved — the crew can see it";
+  if(navigator.onLine!==false)toast("Saving…");
+  pushSave();
 }
+function saveFail(why){
+  var was=saveErr;saveErr=why;saving=false;clearTimeout(retryT);persist();
+  if(why!=="pin"&&why!=="code"){retryN++;retryT=setTimeout(pushSave,why==="locked"?180000:Math.min(120000,5000*Math.pow(2,Math.min(retryN,6)-1)));}
+  noteUI(why==="pin"?"Not sent yet: enter your PIN again":"Kept on this phone, sends when there's signal");
+  if(saveMsg||was!==why)toast(why==="pin"?"PIN changed. Your change is kept: enter the new PIN to send it":why==="locked"?"PIN is locked for a few minutes. Your change is kept and goes out after":"No signal. Your change is kept on this phone and will send on its own");
+  saveMsg="";softRender();
+}
+function pushSave(){
+  clearTimeout(retryT);if(saving||!dirty||!apiReady())return;
+  if(!pin){saveErr="pin";unsentUI();return;}
+  if(navigator.onLine===false){saveFail("net");return;}
+  saving=true;unsentUI();var pin0=pin,sent=null,rev=0,tries=0;
+  function go1(){return getBoard().then(function(res){
+      if(res&&res.error==="code")return {ok:false,error:"code"};
+      if(!res||!res.ok||badBoard(res.state))throw new Error("read");
+      take(res.state);loaded=true;loadErr="";sent=deep(state);rev=localRev;softRender();
+      return post({action:"save",pin:pin0,state:sent,was:res.state.updatedAt||0});
+    }).then(function(r){return r&&r.error==="changed"&&++tries<4?go1():r;});}   /* someone else saved in between: read theirs and put ours on top */
+  go1().then(function(res){
+    if(res&&res.ok){
+      var late=!!saveErr;saving=false;saveErr="";retryN=0;sent.updatedAt=res.updatedAt;base=sent;dirty=localRev!==rev;if(!dirty)state.updatedAt=res.updatedAt;persist();
+      noteUI("✓ Saved — crew can see it");
+      if(dirty){pushSave();return;}
+      if(saveMsg||late)toast(saveMsg||"Signal is back. Your changes are saved");saveMsg="";softRender();
+    }
+    else if(res&&res.error==="code"){saving=false;saveErr="code";needCode();}
+    else if(res&&res.error==="wrong pin"){pin="";try{localStorage.removeItem("cjb-pin");}catch(e){}editMode=false;saveFail("pin");}
+    else saveFail(res&&res.error==="locked"?"locked":"net");
+  }).catch(function(){saveFail("net");});
+}
+/* one bar that says what's still on this phone only */
+function unsentText(){
+  var n=markQ.length,m=offQ.length,a=[];
+  if(dirty&&saveErr==="pin")return ["Your last changes aren't sent yet. Enter your PIN to send them.","unlock","Enter PIN"];
+  if(dirty&&(saveErr||navigator.onLine===false))a.push("your changes to the board");
+  if(n&&(markErr||navigator.onLine===false))a.push(n+" cover sheet "+(n===1?"status":"statuses"));
+  if(m&&(offErr||navigator.onLine===false))a.push(m===1?"a time off request":m+" time off requests");
+  if(!a.length)return null;
+  return ["Not sent yet: "+a.join(", ")+". Kept on this phone, and sent on its own when there's signal.","sendNow","Try now"];
+}
+function unsentHTML(){var u=unsentText();return u?'<div class="unsent" role="status"><span>'+esc(u[0])+'</span><button class="btn sm" data-a="'+u[1]+'">'+u[2]+'</button></div>':'';}
+function unsentUI(){var el=document.getElementById("unsentbar");if(el){var h=unsentHTML();if(el.innerHTML!==h)el.innerHTML=h;}}
+function sendAll(){pushSave();sendMarks();sendOff();}
+window.addEventListener("online",function(){retryN=0;sendAll();load(true);unsentUI();});
+window.addEventListener("offline",function(){unsentUI();});
+setInterval(function(){if(navigator.onLine!==false&&(dirty||markQ.length||offQ.length))sendAll();},60000);
 function askPin(){
   openModal('<h2>Manager PIN</h2><div><label>Enter your PIN to edit the board</label><input id="pin-in" type="password" inputmode="numeric" autocomplete="off"></div><div class="mrow"><button class="btn ghost" data-a="close">Cancel</button><button class="btn pri" data-a="checkPin">Unlock</button></div>');
   setTimeout(function(){var el=document.getElementById("pin-in");if(el)el.focus();},50);
 }
 var lastDefault=todayKey();
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
-setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!editing())load(true);},5*60*1000);
-var APP_VERSION="2026.12.22-1";
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();sendAll();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
+setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!typingNote())load(true);},5*60*1000);
+var APP_VERSION="2026.12.24-1";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -720,25 +791,40 @@ function readHash(){
   else if((m=h.match(/^week-(\d{4}-\d\d-\d\d)$/))){view="week";cur=m[1];}
   else if(h==="jobs")view="jobs";else if(h==="crew")view="crew";else if(h==="off")view="off";else if(h==="forms")view="forms";
 }
-function go(v,k){if(reorder){reorder=false;flushOrder("Order saved");}view=v;if(k)cur=k;var h=v==="day"?"day-"+cur:v==="week"?"week-"+monday(cur):v;try{history.replaceState(null,"","#"+h);}catch(e){location.hash=h;}render();window.scrollTo(0,0);}
+function go(v,k){flushNote();if(reorder){reorder=false;flushOrder("Order saved");}view=v;if(k)cur=k;var h=v==="day"?"day-"+cur:v==="week"?"week-"+monday(cur):v;try{history.replaceState(null,"","#"+h);}catch(e){location.hash=h;}render();window.scrollTo(0,0);}
 window.addEventListener("hashchange",function(){readHash();render();});
 
 /* ---------- render ---------- */
+/* redraws that nobody asked for (a save finished, the weather came in) wait while someone is typing, picking or dragging */
+var renderDue=false,dragging=false;
+function busyHere(){var a=document.activeElement;return dragging||!!(a&&root.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}
+function softRender(){if(busyHere()){renderDue=true;unsentUI();return;}render();}
+document.addEventListener("focusout",function(){if(renderDue)setTimeout(function(){if(renderDue&&!busyHere())render();},900);});
 function render(){
+  renderDue=false;
+  var ae=document.activeElement,fk=null;
+  if(ae&&root.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){
+    fk={id:ae.id,mk:ae.getAttribute("data-iid"),dk:ae.getAttribute("data-iday"),v:ae.value,top:ae.scrollTop};try{fk.a=ae.selectionStart;fk.b=ae.selectionEnd;}catch(x){}}
+  render0();
+  if(fk){var el=fk.id?document.getElementById(fk.id):fk.mk?[].slice.call(root.querySelectorAll(".inote")).filter(function(x){return x.getAttribute("data-iid")===fk.mk&&x.getAttribute("data-iday")===fk.dk;})[0]:null;
+    if(el){if(fk.mk)el.value=fk.v;el.focus({preventScroll:true});el.scrollTop=fk.top;try{if(fk.a!=null)el.setSelectionRange(fk.a,fk.b);}catch(x){}}}
+}
+function render0(){
   var h='<div class="stick"><div class="top"><div class="brand"><div class="logo" id="logo">'+LOGO+'</div><div><b>Crew Job Board</b></div></div>';
   h+='<button class="btn ghost" data-a="refresh" aria-label="Refresh">'+(loading?'…':'↻')+'</button>';
   if(pin){h+='<button class="btn '+(editing()?'org':'ghost')+'" data-a="toggleEdit">'+(editing()?'✓<span class="dtx"> Done</span>':'✎ Edit')+'</button>';if(editing())h+='<button class="btn ghost" data-a="lock" aria-label="Lock">🔒</button>';}
   h+='</div>';
   if(loadErr==="code"){
     h+='</div><div class="empty codebox"><div style="font-size:40px;line-height:1">🔒</div><h2 style="margin:8px 0 4px">Enter the crew code</h2><p style="margin:0 0 16px">Ask Matt for the code. You only need to do this once on this phone.</p>'+
-      '<input id="code-in" class="codein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Crew code" value=""><button class="btn pri" data-a="enterCode" style="margin-top:12px;width:100%">'+(loading?'Checking…':'Unlock')+'</button></div>';
+      '<input id="code-in" class="codein" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Crew code" value="'+esc(codeTxt)+'"><button class="btn pri" data-a="enterCode" style="margin-top:12px;width:100%">'+(loading?'Checking…':'Unlock')+'</button></div>';
     h+='<div class="foot"><div class="updrow"><button class="btn sm" data-a="theme">🎨 Theme</button><span>App version '+APP_VERSION+'</span></div></div>';
     root.innerHTML=h;var ci=document.getElementById("code-in");if(ci)ci.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var b=document.querySelector('[data-a="enterCode"]');if(b)b.click();}});return;
   }
   h+='<div class="tabs">'+tab("day","Day")+tab("week","Week")+tab("jobs","Jobsites")+tab("off","Time Off"+(editing()&&offCount()?' <span class="badge">'+offCount()+'</span>':''))+tab("forms","Safety")+(editing()?tab("crew","Crew"):"")+'</div></div>';
+  h+='<div id="unsentbar">'+unsentHTML()+'</div>';
   if(loadErr==="setup")h+='<div class="editbar"><span>Not connected to the calendar yet — paste the Apps Script web app URL into API_URL.</span></div>';
-  else if(loadErr==="offline")h+='<div class="editbar"><span>No signal — showing the last copy saved on this phone.</span></div>';
-  else if(loadErr)h+='<div class="editbar"><span>Couldn\'t reach the board — showing the last copy. Tap ↻ to try again.</span></div>';
+  else if(loadErr==="offline")h+='<div class="editbar"><span>No signal. Showing the board'+asOf()+'.</span></div>';
+  else if(loadErr)h+='<div class="editbar"><span>Couldn\'t reach the board. Showing it'+asOf()+'. Tap ↻ to try again.</span></div>';
   var sk0=SKEL;SKEL=0;
   if(!loaded&&loading&&!state.jobs.length)h+=skel(3,'Loading the schedule…');
   else if(view==="day")h+=renderDay();else if(view==="week")h+=renderWeek();else if(view==="jobs")h+=renderJobs();else if(view==="off")h+=renderOff();else if(view==="forms")h+=renderForms();else h+=renderCrew();
@@ -750,6 +836,9 @@ function render(){
   if(sk0&&!SKEL&&!calmMo()){root.classList.remove('cjrv');void root.offsetWidth;root.classList.add('cjrv');setTimeout(function(){root.classList.remove('cjrv');},700);}
   setTimeout(pushUI,0);
 }
+function asOf(){return boardAt?' as it was '+new Date(boardAt).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):' from the last copy on this phone';}
+var codeTxt="",newCrewTxt="";
+document.addEventListener("input",function(e){if(e.target.id==="code-in")codeTxt=e.target.value;else if(e.target.id==="newCrew")newCrewTxt=e.target.value;else if(view==="off"&&/^o-/.test(e.target.id||""))readOffForm();});
 function skel(n,t){SKEL=1;var h='<div class="vh" role="status">'+t+'</div>';for(var i=0;i<n;i++)h+='<div class="skc" aria-hidden="true"><i class="sk t"></i><i class="sk w9"></i><i class="sk w6"></i></div>';return h;}
 var SKEL=0;
 function tab(v,n){return '<button class="tab'+(view===v?' on':'')+'" data-a="go" data-v="'+v+'">'+n+'</button>';}
@@ -872,7 +961,7 @@ function loadWx(force){
       var sp=hh.wind_speed_10m[i],gu=hh.wind_gusts_10m[i];if(sp!=null&&(w.s==null||sp>w.s))w.s=sp;if(gu!=null&&(w.g==null||gu>w.g))w.g=gu;});
     dd.time.forEach(function(k,i){var w=wind[k]||{};o[k]={c:dd.weather_code[i],hi:dd.temperature_2m_max[i],lo:dd.temperature_2m_min[i],pop:dd.precipitation_probability_max[i],mm:dd.precipitation_sum[i],sn:dd.snowfall_sum[i],w:w.s,g:w.g};});
     WX=o;wxAt=Date.now();try{localStorage.setItem("cjb-wx",JSON.stringify({at:wxAt,d:WX}));}catch(e){}
-    if(!typingNote()&&modalEl.hidden)render();
+    softRender();
   }).catch(function(){});
 }
 function wxOf(k){var w=WX[k];if(!w||k<realToday())return null;var m=WMO[w.c]||["🌡️",""];return {i:m[0],t:m[1],hi:Math.round(w.hi),lo:Math.round(w.lo),pop:w.pop==null?null:Math.round(w.pop),mm:w.mm,sn:w.sn,w:w.w==null?null:Math.round(w.w),g:w.g==null?null:Math.round(w.g)};}
@@ -903,8 +992,8 @@ function renderDay(){
   if(!d.items.length){h+='<div class="empty">Nothing scheduled for '+longDate(cur)+' yet.'+(editing()?' Tap “+ Add job”.':'')+'</div>';return h;}
   if(reorder&&editing()&&d.items.length>1){
     h+='<div class="rhint">'+(reorderDirty?'Saving the new order in a moment…':'Drag a job by its ⠿ handle (or hold it, then drag), or use the arrows. The order saves itself')+'</div><div class="rlist">';
-    d.items.forEach(function(it,i){var j=itemJob(it)||{name:it.jobName||"Site"},t=typeOf(it.type);
-      h+='<div class="rrow" data-ri="'+i+'" style="--tc:'+t.c+'"><div class="rgrip" aria-hidden="true">⠿</div><div class="num">'+(i+1)+'</div><div class="rt"><b>'+esc(j.name)+'</b><span>'+t.n+(j.builder?' · '+esc(j.builder):'')+(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase()?' · '+esc(it.calTitle):'')+'</span></div>'+
+    d.items.forEach(function(it,i){var j=itemJob(it)||{name:it.jobName||"Site"},t=typeOf(itType(it));
+      h+='<div class="rrow" data-ri="'+i+'" data-mk="'+esc(mk(it))+'" style="--tc:'+t.c+'"><div class="rgrip" aria-hidden="true">⠿</div><div class="num">'+(i+1)+'</div><div class="rt"><b>'+esc(j.name)+'</b><span>'+t.n+(j.builder?' · '+esc(j.builder):'')+(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase()?' · '+esc(it.calTitle):'')+'</span></div>'+
         '<button class="rbtn" data-a="up" data-i="'+i+'" aria-label="Move up"'+(i===0?' disabled':'')+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button class="rbtn" data-a="down" data-i="'+i+'" aria-label="Move down"'+(i===d.items.length-1?' disabled':'')+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>';});
     return h+'</div>';
   }
@@ -916,17 +1005,22 @@ var reorder=false,reorderDirty=false;
 var orderTimer=null;
 function flushOrder(msg){clearTimeout(orderTimer);orderTimer=null;if(reorderDirty){reorderDirty=false;save(msg||"Order saved — the crew can see it");return true;}return false;}
 /* save the new order on its own ~2 s after the last arrow tap */
-function queueOrderSave(){clearTimeout(orderTimer);orderTimer=setTimeout(function(){flushOrder();},2000);}
+function queueOrderSave(){markDirty();clearTimeout(orderTimer);orderTimer=setTimeout(function(){flushOrder();},2000);}
 /* and straight away if the app is closed or put in the background */
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")flushOrder();});
-window.addEventListener("pagehide",function(){flushOrder();});
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"){flushNote();flushOrder();}});
+window.addEventListener("pagehide",function(){flushNote();flushOrder();});
 function endReorder(){reorder=false;if(!flushOrder())render();}
 var FOLD={};try{FOLD=JSON.parse(localStorage.getItem("cjb-fold")||"{}")||{};}catch(e){FOLD={};}
 function foldKey(it,i){return cur+"|"+(it.calId||it.id||((it.jobId||it.jobName||"")+"#"+i));}
 function foldSave(){try{var cut=addDays(todayKey(),-14),k;for(k in FOLD)if(k.slice(0,10)<cut)delete FOLD[k];localStorage.setItem("cjb-fold",JSON.stringify(FOLD));}catch(e){}}
 function foldSet(i,v){var d=day(cur),it=d.items[i];if(!it)return;var k=foldKey(it,i);if(v)FOLD[k]=1;else delete FOLD[k];foldSave();var el=document.querySelectorAll(".sites .site")[i];if(el)el.classList.toggle("folded",!!v);foldBtn();}
 function foldAllState(){var d=day(cur);return d.items.length&&d.items.every(function(it,i){return FOLD[foldKey(it,i)];});}
-function wFoldAllState(){var m=monday(cur);for(var i=0;i<5;i++)if(!FOLD[addDays(m,i)+"|W"])return false;return true;}
+/* Monday to Friday, plus Saturday or Sunday when something is on */
+function isWknd(k){var w=parse(k).getDay();return w===0||w===6;}
+function dayUsed(k){var d=day(k);return !!(d.items.length||d.note);}
+function weekKeys(m){var a=[];for(var i=0;i<7;i++){var k=addDays(m,i);if(i<5||dayUsed(k))a.push(k);}return a;}
+function stepDay(k,n){do{k=addDays(k,n);}while(isWknd(k)&&!dayUsed(k));return k;}
+function wFoldAllState(){return weekKeys(monday(cur)).every(function(k){return FOLD[k+"|W"];});}
 function wFoldSet(k,v){if(v)FOLD[k+"|W"]=1;else delete FOLD[k+"|W"];foldSave();var b=document.querySelector('.wfold[data-k="'+k+'"]');if(b){b.closest(".wday").classList.toggle("wfolded",!!v);b.setAttribute("aria-expanded",String(!v));}var a=document.querySelector('[data-a="wfoldAll"]');if(a)a.textContent=wFoldAllState()?"Expand all":"Collapse all";}
 function foldBtn(){var b=document.querySelector('[data-a="foldAll"]');if(b)b.textContent=foldAllState()?"Expand all":"Collapse all";}
 function sec(cls,title,arr){if(!arr.length)return "";return '<div class="sec '+cls+'"><h3>'+title+'</h3><ul>'+arr.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul></div>';}
@@ -940,11 +1034,11 @@ function punchBlock(j){
   return '<details class="punch"><summary>📋 Outstanding deficiencies <span>'+n+'</span></summary><div>'+body+'</div></details>';
 }
 function siteCard(it,i,n){
-  var j=itemJob(it)||{name:it.jobName||"Site",address:""},t=typeOf(it.type);
+  var j=itemJob(it)||{name:it.jobName||"Site",address:""},t=typeOf(itType(it));
   var folded=!!FOLD[foldKey(it,i)];
-  var fs=[];if(it.crew&&it.crew.length)fs.push(it.crew.map(crewName).join(", "));if(j.address)fs.push(j.address.split(",")[0]);
-  var h='<div class="site'+(folded?' folded':'')+'" style="--tc:'+t.c+'"><div class="shead" data-a="fold" data-i="'+i+'"><div class="num">'+(i+1)+'</div><div class="t"><h2>'+esc(j.name)+(j.builder?' <span class="bld">'+esc(j.builder)+'</span>':'')+'</h2><div class="meta"><span class="type">'+t.n+'</span>'+(it.start?'Start '+esc(it.start):'')+(it.area?' · '+esc(it.area):'')+'</div>'+(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase()?'<div class="caltitle"><span class="ticon" title="'+t.n+'">'+(TICON[t.k]||TICON.other)+'</span><span>'+esc(it.calTitle)+'</span></div>':'')+(fs.length?'<div class="fsum">'+esc(fs.join(" · "))+'</div>':'')+'</div><button class="fold" aria-label="Collapse or expand this site" aria-expanded="'+(!folded)+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>';
-  if(it.crew&&it.crew.length){h+='<div class="crew">'+it.crew.map(function(c){return '<span class="cchip'+(c===it.lead?' lead':'')+'">'+(c===it.lead?'★ ':'')+esc(crewName(c))+'</span>';}).join("")+'</div>';}
+  var fs=[];var cw=crewOf(it);if(cw.length)fs.push(cw.map(crewName).join(", "));if(j.address)fs.push(j.address.split(",")[0]);
+  var h='<div class="site'+(folded?' folded':'')+'" data-mk="'+esc(mk(it))+'" style="--tc:'+t.c+'"><div class="shead" data-a="fold" data-i="'+i+'"><div class="num">'+(i+1)+'</div><div class="t"><h2>'+esc(j.name)+(j.builder?' <span class="bld">'+esc(j.builder)+'</span>':'')+'</h2><div class="meta"><span class="type">'+t.n+'</span>'+(it.start?'Start '+esc(it.start):'')+(it.area?' · '+esc(it.area):'')+'</div>'+(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase()?'<div class="caltitle"><span class="ticon" title="'+t.n+'">'+(TICON[t.k]||TICON.other)+'</span><span>'+esc(it.calTitle)+'</span></div>':'')+(fs.length?'<div class="fsum">'+esc(fs.join(" · "))+'</div>':'')+'</div><button class="fold" aria-label="Collapse or expand this site" aria-expanded="'+(!folded)+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>';
+  if(cw.length){h+='<div class="crew">'+cw.map(function(c){return '<span class="cchip'+(c===it.lead?' lead':'')+'">'+(c===it.lead?'★ ':'')+esc(crewName(c))+'</span>';}).join("")+'</div>';}
   if(j.address||j.contact){
     h+='<div class="addr"><div class="a">'+(j.address?esc(j.address):'<span style="color:var(--muted)">No address saved</span>')+(j.contact?'<small>Site contact: '+phoneLinks(j.contact)+'</small>':'')+(j.access?'<small>'+esc(j.access)+'</small>':'')+(colourLine(j)?'<small class="colp">🎨 '+colourLine(j)+'</small>':'')+'</div>'+(j.address?'<a class="map" href="'+mapUrl(j.address)+'" target="_blank" rel="noopener">Map ↗</a>':'')+'</div>';
   }
@@ -953,7 +1047,7 @@ function siteCard(it,i,n){
   h+=sec("s-do","To do today",lines(it.tasks));
   h+=sec("s-ms","Measure",lines(it.measure));
   h+=sec("s-br","Bring / load",lines(it.bring));
-  if(editing())h+='<div class="sec s-nt s-nted"><h3>Notes &amp; instructions for the crew</h3><textarea class="inote" data-inote="'+i+'" data-iday="'+cur+'" data-iid="'+esc(it.id||"")+'" placeholder="Type instructions, details, who to see on site…">'+esc(it.notes||"")+'</textarea><div class="noterow"><div class="inote-st" data-inst="'+i+'"></div><button class="btn sm ghost" data-a="noteNext" data-i="'+i+'">Copy note to next '+esc(j.name)+' day →</button></div></div>';
+  if(editing())h+='<div class="sec s-nt s-nted"><h3>Notes &amp; instructions for the crew</h3><textarea class="inote" data-inote="'+i+'" data-iday="'+cur+'" data-iid="'+esc(mk(it))+'" placeholder="Type instructions, details, who to see on site…">'+esc(it.notes||"")+'</textarea><div class="noterow"><div class="inote-st" data-inst="'+i+'"></div><button class="btn sm ghost" data-a="noteNext" data-i="'+i+'">Copy note to next '+esc(j.name)+' day →</button></div></div>';
   else if(it.notes&&it.notes.trim())h+='<div class="sec s-nt"><h3>Notes &amp; instructions</h3>'+esc(it.notes)+'</div>';
   if(editing()){
     h+='<div class="sfoot"><button class="btn sm pri" data-a="editItem" data-i="'+i+'">Edit</button><button class="btn sm" data-a="repeatItem" data-i="'+i+'">Repeat next day</button>'+(i>0?'<button class="btn sm" data-a="up" data-i="'+i+'">↑</button>':'')+(i<n-1?'<button class="btn sm" data-a="down" data-i="'+i+'">↓</button>':'')+'<button class="btn sm danger" data-a="delItem" data-i="'+i+'">Remove</button></div>';
@@ -963,22 +1057,23 @@ function siteCard(it,i,n){
 
 function renderWeek(){
   var m=monday(cur),wk=state.weeks[m]||"",h='';
-  h+='<div class="nav"><button class="round" data-a="prevWeek" aria-label="Previous week"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Week of '+shortDate(m)+'<small>'+shortDate(m)+' – '+shortDate(addDays(m,4))+'</small></h1><button class="round" data-a="nextWeek" aria-label="Next week"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
+  h+='<div class="nav"><button class="round" data-a="prevWeek" aria-label="Previous week"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><h1>Week of '+shortDate(m)+'<small>'+shortDate(m)+' – '+shortDate(weekKeys(m).slice(-1)[0])+'</small></h1><button class="round" data-a="nextWeek" aria-label="Next week"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>';
   if(monday(todayKey())!==m)h+='<button class="btn sm" data-a="toThisWeek">This week</button>';
   h+='<button class="btn sm" data-a="wfoldAll">'+(wFoldAllState()?'Expand all':'Collapse all')+'</button>';
   h+=(editing()?'<button class="btn sm" data-a="copyWeek">Copy as text</button>':'')+'</div>';
   if(editing())h+='<div class="editbar"><span>Editing week of '+shortDate(m)+'</span><button class="btn sm" data-a="editWeekNote">'+(wk?'Edit':'Add')+' week note</button><button class="btn sm" data-a="copyWeekNext">Copy this week to next week</button></div>';
   if(wk)h+='<div class="daynote weeknote">'+esc(wk)+'</div>';
-  h+='<div class="week">';
-  for(var i=0;i<5;i++){
-    var k=addDays(m,i),d=day(k);
+  var wks=weekKeys(m);
+  h+='<div class="week'+(wks.length>5?' wk7':'')+'">';
+  for(var i=0;i<wks.length;i++){
+    var k=wks[i],d=day(k);
     var wf=!!FOLD[k+"|W"],nsites=d.items.length;
     h+='<div class="wday'+(k===realToday()?' today':'')+(wf?' wfolded':'')+'"><div class="wh"><button class="whead" data-a="openDay" data-k="'+k+'">'+DN[parse(k).getDay()].slice(0,3)+' <small>'+shortDate(k)+'</small></button><button class="wfold" data-a="wfold" data-k="'+k+'" aria-label="Collapse or expand '+DN[parse(k).getDay()]+'" aria-expanded="'+(!wf)+'"><span class="wcount">'+(nsites?nsites+' job'+(nsites===1?'':'s'):'')+'</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>'+wxShort(k)+(awayOn(k).length?'<div class="wempty wav">🏖️ '+awayOn(k).map(esc).join(", ")+'</div>':'');
     if(d.note)h+='<div class="wempty" style="color:var(--deep)">'+esc(d.note.split("\n")[0])+'</div>';
     if(!d.items.length)h+='<div class="wempty">—</div>';
     d.items.forEach(function(it){
-      var j=itemJob(it)||{name:it.jobName||"Site"},t=typeOf(it.type),lo=lines(it.leaveOff).length,ms=lines(it.measure).length;
-      h+='<button class="wcard" style="--tc:'+t.c+'" data-a="openDay" data-k="'+k+'"><b>'+esc(j.name)+'</b>'+(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase()?'<span style="color:var(--ink)">'+esc(it.calTitle)+'</span>':'')+(j.builder?'<span>'+esc(j.builder)+'</span>':'')+'<span>'+t.n+(it.start?' · '+esc(it.start):'')+'</span>'+(it.crew&&it.crew.length?'<span>'+it.crew.map(crewName).map(esc).join(", ")+'</span>':'')+(lo?'<span class="lo">⛔ '+lo+' left off</span>':'')+(ms?'<span style="color:#B3261E">📏 '+ms+' to measure</span>':'')+'</button>';
+      var j=itemJob(it)||{name:it.jobName||"Site"},t=typeOf(itType(it)),lo=lines(it.leaveOff).length,ms=lines(it.measure).length;
+      h+='<button class="wcard" style="--tc:'+t.c+'" data-a="openDay" data-k="'+k+'"><b>'+esc(j.name)+'</b>'+(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase()?'<span style="color:var(--ink)">'+esc(it.calTitle)+'</span>':'')+(j.builder?'<span>'+esc(j.builder)+'</span>':'')+'<span>'+t.n+(it.start?' · '+esc(it.start):'')+'</span>'+(crewOf(it).length?'<span>'+crewOf(it).map(crewName).map(esc).join(", ")+'</span>':'')+(lo?'<span class="lo">⛔ '+lo+' left off</span>':'')+(ms?'<span style="color:#B3261E">📏 '+ms+' to measure</span>':'')+'</button>';
     });
     if(editing())h+='<button class="btn sm ghost" data-a="addItemOn" data-k="'+k+'">+ Add</button>';
     h+='</div>';
@@ -1032,16 +1127,16 @@ var BACK_LOCS=["At the shop","On site","At Papa’s warehouse"];
 function wStat(x){var m=x.mark;return !m?"shop":m.s==="paint"?"paint":m.by==="installed"?"done":"back";}
 function wLoc(x){var b=x.mark&&x.mark.by||"";return b.indexOf("loc:")===0?b.slice(4):"";}
 var coverBy="date";try{coverBy=localStorage.getItem("cjb-coverby")||"date";}catch(e){}
-var WELD=null,weldLoading=false,weldErr="",weldTries=0;
+var weldTry=0,WELD=null,weldLoading=false,weldErr="",weldTries=0;
 try{WELD=JSON.parse(localStorage.getItem("cjb-welded")||"null");}catch(e){}
 function loadWelded(again){
   if(weldLoading||!apiReady())return;weldLoading=true;if(!again)weldTries=0;
-  fetch(API_URL+"?action=welded"+cq()+"&t="+Date.now()).then(function(r){return r.json();}).then(function(r){
+  req(API_URL+"?action=welded"+cq()+"&t="+Date.now(),null,90000).then(function(r){
     weldLoading=false;if(r&&r.error==="code"){needCode();return;}if(!r||!r.ok)throw new Error(r&&r.error||"error");
     WELD={at:Date.now(),sheets:r.sheets||[],more:r.more||0};weldErr="";applyPend();try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
-    if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)render();
+    if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)softRender();
     if(WELD.more&&weldTries++<15)setTimeout(function(){loadWelded(true);},300);
-  }).catch(function(){weldLoading=false;weldErr=navigator.onLine===false?"offline":"error";if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)render();});
+  }).catch(function(){weldLoading=false;weldErr=navigator.onLine===false?"offline":"error";if(view==="jobs"&&jobsBy==="welded"&&modalEl.hidden)softRender();});
 }
 function wColour(x){if(x.cover&&x.cover.colour)return x.cover.colour;var j=matchJob(x.cover&&x.cover.job||x.name);var c=j?jobCols(j):[];return c.length?c[0].c:"";}
 /* which job a cover sheet belongs to: the matching jobsite, or else the Job on its Cover, or else the first word of the sheet name */
@@ -1060,7 +1155,8 @@ function wFromJob(x){return !(x.cover&&x.cover.colour)&&!!wColour(x);}
 /* where a sheet's rails are: x.mark = {s:"paint"|"done", shop, at} (set by the delivery crew) */
 var showDone=false,PAINT_SHOPS=["Hi Pro","Papa"];
 function mDate(t){var d=new Date(t);return MN[d.getMonth()]+" "+d.getDate();}
-function wBadge(x){var m=x.mark;if(!m)return "";if(m.s==="paint")return '<span class="pbadge">🎨 At '+esc(m.shop||"paint")+' · '+mDate(m.at)+'</span>';if(m.s==="done")return '<span class="pbadge done">'+(m.by==="installed"?'🏁 Installed ':'↩ Back'+(wLoc(x)?' · '+esc(wLoc(x)):'')+' · ')+mDate(m.at)+'</span>';return "";}
+function wBadge(x){var w=markQ.some(function(m){return m.id===x.id;})&&(markErr||navigator.onLine===false)?' <span class="pbadge wait">not sent yet</span>':'';return wBadge0(x)+w;}
+function wBadge0(x){var m=x.mark;if(!m)return "";if(m.s==="paint")return '<span class="pbadge">🎨 At '+esc(m.shop||"paint")+' · '+mDate(m.at)+'</span>';if(m.s==="done")return '<span class="pbadge done">'+(m.by==="installed"?'🏁 Installed ':'↩ Back'+(wLoc(x)?' · '+esc(wLoc(x)):'')+' · ')+mDate(m.at)+'</span>';return "";}
 function wRow(x,dateLine){var c=wColour(x);return '<button type="button" class="dcard wrow'+(x.mark&&x.mark.s==="done"?' isdone':'')+'" data-a="cover" data-id="'+esc(x.id)+'"><span class="csw big" style="'+swStyle(c)+'"></span><span class="wtx"><b>'+esc(x.name)+'</b><span>'+(c?esc(c)+(wFromJob(x)?' <i>(jobsite colour)</i>':''):'<i>no colour set</i>')+(dateLine?' · '+mDate(x.at):(x.by?(x.cover&&x.cover.kind==="screens"?' · done by ':' · welded by ')+esc(x.by):''))+'</span>'+wBadge(x)+'</span><span class="chev">›</span></button>';}
 /* job name comes from the Job cell on the cover sheet; the sheet line shows what's left of the file title */
 function wLabel(x){
@@ -1087,13 +1183,13 @@ function wActs(rows){var ids=function(f){return rows.filter(f).map(function(x){r
     '<button type="button" class="btn sm ghost" data-a="markInst" data-id="'+esc(toI)+'">🏁 '+n(toI,'Installed &amp; finished','All installed &amp; finished')+'</button></div>';}
 function groupBy(list,kf){var g={},ord=[];list.forEach(function(x){var kk=kf(x);if(!g[kk.k]){g[kk.k]={n:kk.n,rows:[]};ord.push(kk.k);}g[kk.k].rows.push(x);});return ord.map(function(kk){return g[kk];});}
 function renderWelded(){
-  if(!WELD||Date.now()-WELD.at>60000)setTimeout(loadWelded,0);
+  if((!WELD||Date.now()-WELD.at>60000)&&Date.now()-weldTry>30000){weldTry=Date.now();setTimeout(loadWelded,0);}
   var ql=q.trim().toLowerCase(),h='';
   if(!WELD)return h+(weldErr?'<div class="empty">Couldn’t load the cover sheets. Tap 📄 Cover Sheets again to retry.</div>':skel(3,'Loading the cover sheets…'));
   var all=WELD.sheets.filter(function(x){return !ql||(wJob(x).n+" "+x.name+" "+wColour(x)+" "+(x.by||"")+" "+(x.mark&&x.mark.shop||"")).toLowerCase().indexOf(ql)>-1;});
   var tabs=[["shop","🏭 In the shop"],["paint","🎨 At paint"],["back","↩ Back from paint"],["done","🏁 Done"]],cnt={};
   all.forEach(function(x){var t=wStat(x);cnt[t]=(cnt[t]||0)+1;});
-  h+='<p class="hint">Everything finished in the shop in the last 50 days. Tap a job to see its sheets.'+(WELD.more?' <b>Reading '+WELD.more+' more…</b>':'')+'</p>';
+  h+='<p class="hint">Everything finished in the shop in the last 50 days. Tap a job to see its sheets.'+(WELD.more?' <b>Reading '+WELD.more+' more…</b>':'')+'</p>'+(weldErr?'<div class="editbar"><span>'+(weldErr==="offline"?'No signal.':'Couldn’t reach the cover sheets.')+' This list is from '+new Date(WELD.at).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+'.</span></div>':'');
   h+='<div class="seg sm ctabs">'+tabs.map(function(t){return '<button class="tab'+(coverTab===t[0]?' on':'')+'" data-a="coverTab" data-v="'+t[0]+'">'+t[1]+(cnt[t[0]]?' <span class="tcnt">'+cnt[t[0]]+'</span>':'')+'</button>';}).join("")+'</div>';
   var list=all.filter(function(x){return wStat(x)===coverTab;});
   if(coverTab!=="paint")h+='<div class="seg sm">'+[["date","Newest"],["job","By job"],["colour","By colour"]].map(function(t){return '<button class="tab'+(coverBy===t[0]?' on':'')+'" data-a="coverBy" data-v="'+t[0]+'">'+t[1]+'</button>';}).join("")+'</div>';
@@ -1163,27 +1259,47 @@ function locPick(id){
 function wFind(id){return (WELD&&WELD.sheets||[]).filter(function(s2){return s2.id===id;})[0];}
 /* marks saved on this phone win over a list refresh that was already on its way (Apps Script is slow) */
 var pendMark={};
-function applyPend(){var now=Date.now();Object.keys(pendMark).forEach(function(id){var pm=pendMark[id];if(now-pm.t>120000){delete pendMark[id];return;}var x=wFind(id);if(x)x.mark=pm.m;});}
+/* marks not sent yet: kept on this phone until Google has them */
+var markQ=[],markErr=false,markBusy=false;try{markQ=JSON.parse(localStorage.getItem("cjb-markq")||"[]")||[];}catch(e){}
+function markKeep(){try{localStorage.setItem("cjb-markq",JSON.stringify(markQ));}catch(e){}unsentUI();}
+function qMark(m){return m.status==="ready"?null:{s:m.status,shop:m.shop||"",by:m.by||"",at:m.at};}
+function applyPend(){var now=Date.now();
+  Object.keys(pendMark).forEach(function(id){var pm=pendMark[id];if(now-pm.t>120000){delete pendMark[id];return;}var x=wFind(id);if(x)x.mark=pm.m;});
+  var n=markQ.length;
+  markQ=markQ.filter(function(m){var x=wFind(m.id);if(!x)return true;if(x.mark&&x.mark.at>m.at+60000)return false;x.mark=qMark(m);return true;});   /* someone marked it later from another phone: theirs stands */
+  if(markQ.length!==n)markKeep();}
 function markRefresh(id){if(!modalEl.hidden&&modalEl.querySelector('.markbox [data-id="'+id+'"]'))coverModal(id);if(view==="jobs"&&jobsBy==="welded")render();try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}}
 function setMark(id,status,shop,by){setMarks([id],status,shop,by,true);}
 function setMarks(ids,status,shop,by,one){
-  var olds={},nms={},ok=0,bad=0,msg="";
-  ids.forEach(function(id){var x=wFind(id);if(!x)return;olds[id]=x.mark||null;
-    var nm=status==="ready"?null:{s:status,shop:shop||(olds[id]&&olds[id].shop)||"",by:by||"",at:Date.now()};
-    x.mark=nm;nms[id]=nm;pendMark[id]={m:nm,t:Date.now()};});
-  ids=Object.keys(nms);if(!ids.length)return;
-  if(one)coverModal(ids[0]);else closeModal();
-  if(view==="jobs")render();try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
-  var label=status==="paint"?"Marked at "+(shop||(nms[ids[0]]&&nms[ids[0]].shop)||"paint"):status==="done"?(by==="installed"?"Installed — moved to Done":String(by||"").indexOf("loc:")===0?"Back from paint · "+String(by).slice(4):"Back from paint"):"Put back in the shop";
-  function fin(){if(ok+bad<ids.length)return;toast(bad?(ok?ok+" saved, "+bad+" not saved — ":"")+msg:label+(ids.length>1?" ("+ids.length+" sheets)":""));}
-  function undo(id,m){bad++;msg=m;if(pendMark[id]&&pendMark[id].m===nms[id]){delete pendMark[id];var y=wFind(id);if(y)y.mark=olds[id];markRefresh(id);}fin();}
-  /* one at a time: Apps Script saves the marks file under a lock */
-  var chain=Promise.resolve();
-  ids.forEach(function(id){chain=chain.then(function(){return post({action:"coverMark",id:id,status:status,shop:shop||"",by:by||""}).then(function(r){
-    if(!r||!r.ok)return undo(id,r&&r.error==="code"?"Enter the crew code first":r&&r.error==="unknown action"?"Paint tracking isn’t switched on yet — not saved":"Couldn’t save — try again");
-    if(pendMark[id]&&pendMark[id].m===nms[id])pendMark[id].t=Date.now();ok++;fin();
-  }).catch(function(){undo(id,"No signal — not saved");});});});
+  var n=0,first=null,now=Date.now();
+  ids.forEach(function(id){var x=wFind(id);if(!x)return;n++;first=first||id;var old=x.mark||null,q0=markQ.filter(function(m){return m.id===id;})[0];
+    var m={id:id,status:status,shop:shop||(old&&old.shop)||"",by:by||"",at:now,old:q0?q0.old:old};
+    markQ=markQ.filter(function(y){return y.id!==id;});markQ.push(m);x.mark=qMark(m);delete pendMark[id];});
+  if(!n)return;
+  if(one)coverModal(first);else closeModal();
+  if(view==="jobs")render();markKeep();try{localStorage.setItem("cjb-welded",JSON.stringify(WELD));}catch(e){}
+  markSay=(status==="paint"?"Marked at "+(shop||wFind(first).mark.shop||"paint"):status==="done"?(by==="installed"?"Installed — moved to Done":String(by||"").indexOf("loc:")===0?"Back from paint · "+String(by).slice(4):"Back from paint"):"Put back in the shop")+(n>1?" ("+n+" sheets)":"");
+  sendMarks();
 }
+var markSay="";
+/* one at a time: Apps Script saves the marks file under a lock */
+function sendMarks(){
+  if(markBusy||!markQ.length||!apiReady())return;
+  if(navigator.onLine===false){markStop("No signal. Kept on this phone and sent on its own later");return;}
+  markBusy=true;var m=markQ[0];
+  post({action:"coverMark",id:m.id,status:m.status,shop:m.shop,by:m.by,at:m.at}).then(function(r){
+    markBusy=false;var still=markQ.indexOf(m)>-1;
+    if(r&&r.error==="code"){markErr=true;needCode();return;}
+    if(!r||(!r.ok&&r.error!=="bad request"&&r.error!=="unknown action"))throw new Error("busy");
+    if(!still){sendMarks();return;}   /* marked again while this one was on its way */
+    markQ=markQ.filter(function(y){return y!==m;});markErr=false;var x=wFind(m.id);
+    if(r.ok){if(r.newer){if(x)x.mark=r.mark;}else pendMark[m.id]={m:qMark(m),t:Date.now()};}
+    else{if(x)x.mark=m.old;markSay="Couldn’t save that status";}
+    markKeep();markRefresh(m.id);
+    if(markQ.length)sendMarks();else if(markSay){toast(markSay);markSay="";}
+  }).catch(function(){markBusy=false;markStop("No signal. Kept on this phone and sent on its own later");});
+}
+function markStop(t){var was=markErr;markErr=true;if(markSay||!was)toast(t);markSay="";unsentUI();if(view==="jobs"&&jobsBy==="welded")softRender();}
 function fmtDeg(v){return (Math.round(v*100)/100)+'°';}
 function fmtIn(v){if(typeof v!=="number"||Math.round(v)===v)return v;var w=Math.floor(v),n=Math.round((v-w)*16);if(n===16){w++;n=0;}if(!n)return w;var dd=16;while(n%2===0&&dd>1){n/=2;dd/=2;}return (w?w+" ":"")+n+"/"+dd;}
 function coverModal(id){
@@ -1226,7 +1342,7 @@ function coverModal(id){
 function renderCrew(){
   var h='<div class="nav"><h1>Crew<small>Names you can assign to sites</small></h1></div><div class="dir">';
   state.crew.forEach(function(c){h+='<div class="dcard" style="display:flex;gap:10px;align-items:center"><b style="flex:1">'+esc(c.name)+'</b><button class="btn sm" data-a="renCrew" data-id="'+c.id+'">Rename</button><button class="btn sm danger" data-a="delCrew" data-id="'+c.id+'">Remove</button></div>';});
-  h+='</div><div style="display:flex;gap:10px;margin-top:14px"><input class="search" id="newCrew" placeholder="Add a crew member…" style="margin:0"><button class="btn pri" data-a="addCrew">Add</button></div>';
+  h+='</div><div style="display:flex;gap:10px;margin-top:14px"><input class="search" id="newCrew" value="'+esc(newCrewTxt)+'" placeholder="Add a crew member…" style="margin:0"><button class="btn pri" data-a="addCrew">Add</button></div>';
   return h;
 }
 
@@ -1236,9 +1352,9 @@ function dayText(k){
   if(d.note)out.push(d.note);
   if(!d.items.length)out.push("Nothing scheduled.");
   d.items.forEach(function(it,i){
-    var j=itemJob(it)||{name:it.jobName||"Site"},t=typeOf(it.type);
+    var j=itemJob(it)||{name:it.jobName||"Site"},t=typeOf(itType(it));
     out.push("");out.push((i+1)+". "+j.name+(j.builder?" ("+j.builder+")":"")+" — "+t.n+(it.start?" ("+it.start+")":""));
-    if(it.crew&&it.crew.length)out.push("Crew: "+it.crew.map(function(c){return crewName(c)+(c===it.lead?" (lead)":"");}).join(", "));
+    if(crewOf(it).length)out.push("Crew: "+crewOf(it).map(function(c){return crewName(c)+(c===it.lead?" (lead)":"");}).join(", "));
     if(j.address)out.push("Address: "+j.address+"\n"+mapUrl(j.address));
     if(j.contact)out.push("Contact: "+j.contact);
     if(it.calTitle&&it.calTitle.toLowerCase()!==String(j.name).toLowerCase())out.push(it.calTitle);
@@ -1267,8 +1383,11 @@ function rangeText(f,t){
   var a=DN[parse(f).getDay()].slice(0,3)+" "+shortDate(f);
   return (f===t?a:a+" – "+DN[parse(t).getDay()].slice(0,3)+" "+shortDate(t))+" · "+n+" work day"+(n===1?"":"s");
 }
-var offForm={name:"",other:"",from:"",to:"",note:""},offFull=null,offSent=false,offLoading=false;
-function loadOffList(){if(!pin||offLoading||!apiReady())return;offLoading=true;post({action:"listOff",pin:pin}).then(function(r){offLoading=false;if(r&&r.ok){offFull=r.timeOff;render();}}).catch(function(){offLoading=false;});}
+var offForm={name:"",other:"",from:"",to:"",note:""},offFull=null,offSent=false,offLoading=false,offWarned="";
+/* requests not sent yet: kept on this phone until the office has them */
+var offQ=[],offErr=false,offBusy=false;try{offQ=JSON.parse(localStorage.getItem("cjb-offq")||"[]")||[];}catch(e){}
+function offKeep(){try{localStorage.setItem("cjb-offq",JSON.stringify(offQ));}catch(e){}unsentUI();}
+function loadOffList(){if(!pin||offLoading||!apiReady())return;offLoading=true;post({action:"listOff",pin:pin}).then(function(r){offLoading=false;if(r&&r.ok){offFull=r.timeOff;softRender();}}).catch(function(){offLoading=false;});}
 function renderOff(){
   var today=realToday(),h='<div class="nav"><h1>Time Off<small>Book days away</small></h1></div>';
   if(!offForm.from){offForm.from=todayKey();offForm.to=todayKey();}
@@ -1278,6 +1397,7 @@ function renderOff(){
   h+='<div class="row2"><div><label>First day off</label><input type="date" id="o-from" value="'+offForm.from+'"></div><div><label>Last day off</label><input type="date" id="o-to" value="'+offForm.to+'"></div></div>';
   h+='<div><label>Reason <i>(optional)</i></label><input id="o-note" value="'+esc(offForm.note)+'" placeholder="Appointment, holiday, family…"></div>';
   h+='<div class="mrow"><button class="btn pri" data-a="offSend">Send</button></div></div>';
+  offQ.forEach(function(x){h+='<div class="offwait"><span>'+(offErr?'⏳ Waiting for signal: ':'Sending: ')+esc(x.name)+', '+rangeText(x.from,x.to)+'. It sends on its own.</span>'+(offErr?'<button class="btn sm" data-a="offDrop" data-id="'+esc(x.id)+'">Don’t send</button>':'')+'</div>';});
   if(offSent)h+='<div class="offsent">✓ Sent. You\'ll hear back from the office.</div>';
   if(!editing())return h;
   if(offFull===null){loadOffList();return h+'<div class="empty" style="padding:18px">Loading requests…</div>';}
@@ -1315,35 +1435,50 @@ document.addEventListener("change",function(e){
 });
 function offSend(btn){
   readOffForm();
-  var name=offForm.name==="__other"?offForm.other.trim():offForm.name;
-  if(!name){toast("Pick your name");return;}
-  if(!offForm.from){toast("Pick your first day off");return;}
-  if(!offForm.to||offForm.to<offForm.from)offForm.to=offForm.from;
+  var other=offForm.name==="__other",name=(other?offForm.other.trim():offForm.name),f=offForm.from,t=offForm.to||f,today=realToday();
+  if(!name){toast(other?"Type the name":"Pick your name");return;}
+  if(!f){toast("Pick your first day off");return;}
+  if(t<f){toast("The last day off is before the first day. Check the dates");return;}
   if(!apiReady()){toast("Not connected yet");return;}
-  btn.textContent="Sending…";btn.disabled=true;
-  post({action:"requestOff",request:{name:name,from:offForm.from,to:offForm.to,note:offForm.note.trim()}}).then(function(r){
-    if(r&&r.ok){offForm={name:"",other:"",from:"",to:"",note:""};offSent=true;offFull=null;render();toast("Sent");}
-    else{btn.textContent="Send";btn.disabled=false;toast((r&&r.error)||"Couldn't send — try again");}
-  }).catch(function(){btn.textContent="Send";btn.disabled=false;toast("Couldn't send — check your signal");});
+  var days=Math.round((parse(t)-parse(f))/864e5)+1,warn=f<today?"The first day off has already gone by.":f>addDays(today,365)?"That's more than a year away.":days>31?"That's "+days+" days off.":"";
+  var sig=name+f+t;if(warn&&offWarned!==sig){offWarned=sig;toast(warn+" Tap Send again if that's right");return;}
+  offQ.push({id:uid(),name:name,from:f,to:t,note:offForm.note.trim()});offKeep();offSay=true;
+  offForm={name:"",other:"",from:"",to:"",note:""};offSent=false;offWarned="";render();sendOff();
+}
+var offSay=false;
+function sendOff(){
+  if(offBusy||!offQ.length||!apiReady())return;offBusy=true;var x=offQ[0];
+  post({action:"requestOff",request:x}).then(function(r){
+    offBusy=false;
+    if(r&&r.error==="code"){offErr=true;needCode();return;}
+    if(!r||(!r.ok&&r.error!=="Fill in your name and the dates"))throw new Error("busy");
+    offQ=offQ.filter(function(y){return y!==x;});offErr=false;offKeep();
+    if(r.ok){offSent=true;offFull=null;toast("Time off request sent");}else toast(r.error);
+    offSay=false;softRender();if(offQ.length)sendOff();
+  }).catch(function(){offBusy=false;var was=offErr;offErr=true;if(offSay||!was)toast("No signal. Your request is kept on this phone and sends on its own");offSay=false;unsentUI();softRender();});
 }
 function offSet(id,s,btn){
   if(s==="delete"&&!btn.getAttribute("data-armed")){btn.setAttribute("data-armed","1");btn.textContent="Tap again";return;}
   btn.textContent="…";
   post({action:"offStatus",pin:pin,id:id,status:s}).then(function(r){
     if(r&&r.ok){offFull=r.timeOff;state.timeOff=r.timeOff.filter(function(t){return t.status==="approved";});render();toast(r.calNote?("Saved, but the calendar said: "+r.calNote):({approved:"Approved — added to your calendar",declined:"Declined",delete:"Deleted"}[s]));}
-    else if(r&&r.error==="wrong pin"){toast("PIN changed — unlock again");}
-    else toast("Couldn't save — try again");
-  }).catch(function(){toast("Couldn't save — check your signal");render();});
+    else{toast(r&&r.error==="wrong pin"?"PIN changed — unlock again":r&&r.error==="locked"?"PIN is locked for a few minutes":"Couldn't save — try again");render();}
+  }).catch(function(){toast("No signal, so nothing was changed. Try again when you have signal");render();});
 }
 
 /* ---------- modals ---------- */
-function openModal(html){modalEl.innerHTML='<div class="box2">'+html+'</div>';modalEl.hidden=false;modalEl.scrollTop=0;}
-function closeModal(){modalEl.hidden=true;modalEl.innerHTML="";}
-var draft=null,draftIdx=-1,draftDay=null;
-function itemForm(){
+/* keep=true: the same form drawn again (a crew name was tapped), so stay where it was scrolled */
+var formTouched=false;
+function openModal(html,keep){var top=keep?modalEl.scrollTop:0;if(!keep)formTouched=false;modalEl.innerHTML='<div class="box2">'+html+'</div>';modalEl.hidden=false;modalEl.scrollTop=top;}
+modalEl.addEventListener("input",function(e){if(e.target.id!=="pin-in"&&!e.target.readOnly)formTouched=true;});
+/* a tap beside a form, or Escape, must not throw away what was typed */
+function softClose(){if(formTouched){toast("Tap Save or Cancel to close this");return;}closeModal();}
+function closeModal(){modalEl.hidden=true;modalEl.innerHTML="";formTouched=false;}
+var draft=null,draft0=null,draftIdx=-1,draftDay=null;
+function itemForm(keep){
   var it=draft,h='<h2>'+(draftIdx<0?'Add site':'Edit site')+' · '+shortDate(draftDay)+'</h2>';
   h+='<div class="row2"><div><label>Jobsite</label><select id="f-job"><option value="">Pick a jobsite…</option>'+state.jobs.slice().sort(function(a,b){return a.name.localeCompare(b.name);}).map(function(j){return '<option value="'+j.id+'"'+(j.id===((itemJob(it)||{}).id)?' selected':'')+'>'+esc(j.name)+'</option>';}).join("")+'<option value="__new">+ New jobsite…</option></select></div>';
-  h+='<div><label>Work type</label><select id="f-type">'+TYPES.map(function(t){return '<option value="'+t.k+'"'+(t.k===it.type?' selected':'')+'>'+t.n+'</option>';}).join("")+'</select></div></div>';
+  h+='<div><label>Work type</label><select id="f-type">'+TYPES.map(function(t){return '<option value="'+t.k+'"'+(t.k===itType(it)?' selected':'')+'>'+t.n+'</option>';}).join("")+'</select></div></div>';
   h+='<div class="row2"><div><label>Start time <i>(optional)</i></label><input id="f-start" value="'+esc(it.start||"")+'" placeholder="7:00"></div><div><label>Building / area <i>(optional)</i></label><input id="f-area" value="'+esc(it.area||"")+'" placeholder="Bldg 3, units 301–312"></div></div>';
   h+='<div><label>Crew <i>— tap to assign, tap again to make lead ★, again to remove</i></label><div class="picks" id="f-crew">'+state.crew.map(function(c){var on=it.crew.indexOf(c.id)>-1,ld=it.lead===c.id;return '<button type="button" class="pick'+(ld?' lead':on?' on':'')+'" data-a="pickCrew" data-id="'+c.id+'">'+(ld?'★ ':'')+esc(c.name)+'</button>';}).join("")+(state.crew.length?'':'<span style="color:var(--muted);font-weight:500">Add crew names in the Crew tab first.</span>')+'</div></div>';
   h+='<div><label>⛔ Leave off for site access <i>— one per line</i></label><textarea id="f-lo" placeholder="Deck 204 — scaffold still up&#10;Leave stair rail off for elevator access">'+esc(it.leaveOff||"")+'</textarea></div>';
@@ -1352,12 +1487,12 @@ function itemForm(){
   h+='<div><label>Bring / load <i>— one per line (optional)</i></label><textarea id="f-br" style="min-height:70px" placeholder="Laser level&#10;Extra 2x2 posts">'+esc(it.bring||"")+'</textarea></div>';
   h+='<div><label>Notes <i>(optional)</i></label><textarea id="f-nt" style="min-height:70px">'+esc(it.notes||"")+'</textarea></div>';
   h+='<div class="mrow"><button class="btn ghost" data-a="close">Cancel</button><button class="btn pri" data-a="saveItem">Save</button></div>';
-  openModal(h);
+  openModal(h,keep);
   document.getElementById("f-job").addEventListener("change",function(e){if(e.target.value==="__new"){grab();jobForm(null,true);}});
 }
 function grab(){
   var g=function(id){var el=document.getElementById(id);return el?el.value:"";};
-  var jv=g("f-job");draft.jobId=jv==="__new"?draft.jobId:jv;if(draft.calId&&jv!=="__new"){var auto=matchJob(draft.calTitle);if(jv&&(!auto||auto.id!==jv))draft.jobManual=jv;else delete draft.jobManual;}draft.type=g("f-type");draft.start=g("f-start").trim();draft.area=g("f-area").trim();
+  var jv=g("f-job");draft.jobId=jv==="__new"?draft.jobId:jv;if(draft.calId&&jv!=="__new"){var auto=matchJob(draft.calTitle);if(jv&&(!auto||auto.id!==jv))draft.jobManual=jv;else delete draft.jobManual;}if(draft.calId){if(g("f-type")===draft.type)delete draft.typeManual;else draft.typeManual=g("f-type");}else draft.type=g("f-type");draft.start=g("f-start").trim();draft.area=g("f-area").trim();
   draft.leaveOff=g("f-lo");draft.tasks=g("f-do");draft.measure=g("f-ms");draft.bring=g("f-br");draft.notes=g("f-nt");
 }
 var jobDraft=null,jobBack=false;
@@ -1378,11 +1513,11 @@ function railLine(j){var a=[];if(j.railType)a.push(optLabel(RAIL_TYPES,j.railTyp
 function optList(list,v){var known=!v||list.some(function(o){return o[0]===v;});return '<option value="">—</option>'+list.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>';}).join("")+(known?'':'<option value="'+esc(v)+'" selected>'+esc(v)+'</option>');}
 function jobForm(j,back){
   jobBack=!!back;jobDraft=j?JSON.parse(JSON.stringify(j)):{id:uid(),name:"",address:"",contact:"",access:"",notes:""};
-  jobIsNew=!j;jobDraft.colours=jobCols(jobDraft).map(function(x){return {a:x.a,c:x.c};});if(!jobDraft.colours.length)jobDraft.colours=[{a:"",c:""}];
+  jobIsNew=!j;job0=j?deep(j):null;jobDraft.colours=jobCols(jobDraft).map(function(x){return {a:x.a,c:x.c};});if(!jobDraft.colours.length)jobDraft.colours=[{a:"",c:""}];
   jobFormDraw();
 }
-var jobIsNew=false;
-function jobFormDraw(){
+var jobIsNew=false,job0=null;
+function jobFormDraw(keep){
   var j=jobIsNew?null:jobDraft;
   var h='<h2>'+(j?'Edit jobsite':'New jobsite')+'</h2>';
   h+='<div><label>Name</label><input id="j-name" value="'+esc(jobDraft.name)+'" placeholder="Horn Street"></div>';
@@ -1397,11 +1532,20 @@ function jobFormDraw(){
   h+='<div><label>Standing notes</label><textarea id="j-notes">'+esc(jobDraft.notes)+'</textarea></div>';
   h+='<div><label>Outstanding deficiencies <i>— one per line; start a line with • or - for an item, anything else is a heading (e.g. Building 2). Shows folded on every card for this job.</i></label><textarea id="j-punch" rows="6" placeholder="Building 1&#10;• 214 – Fill gap at top of stair">'+esc(jobDraft.punch||"")+'</textarea></div>';
   h+='<div class="mrow">'+(j?'<button class="btn danger" data-a="delJob">Delete</button><span class="sp"></span>':'')+'<button class="btn ghost" data-a="'+(jobBack?'jobBack':'close')+'">Cancel</button><button class="btn pri" data-a="saveJob">Save</button></div>';
-  openModal(h);
+  openModal(h,keep);
 }
 function textForm(title,val,act){openModal('<h2>'+title+'</h2><textarea id="t-val" style="min-height:140px">'+esc(val||"")+'</textarea><div class="mrow"><button class="btn ghost" data-a="close">Cancel</button><button class="btn pri" data-a="'+act+'">Save</button></div>');}
 function dateForm(title,act){openModal('<h2>'+title+'</h2><div><label>Date</label><input type="date" id="d-val" value="'+addWorkdays(cur,1)+'"></div><div class="mrow"><button class="btn ghost" data-a="close">Cancel</button><button class="btn pri" data-a="'+act+'">Copy</button></div>');}
-function clone(o){var c=JSON.parse(JSON.stringify(o));c.id=uid();return c;}
+/* a copy is its own card: it lets go of the calendar event it came from. If that job is already on that day, only the blanks are filled in */
+function copyItem(it,k){
+  var d=ensureDay(k),j=itemJob(it),c=deep(it);c.id=uid();c.type=itType(it);c.jobId=j?j.id:"";if(!j)c.jobName=it.jobName||it.calTitle||"";
+  delete c.calId;delete c.jobManual;delete c.typeManual;delete c.calStart;
+  var ex=d.items.filter(function(x){var y=itemJob(x);return itType(x)===c.type&&(j?y&&y.id===j.id:!y&&(x.calTitle||x.jobName||"")===(it.calTitle||it.jobName||""));})[0];
+  if(!ex){d.items.push(c);return "added";}
+  var n=0;["start","area","leaveOff","tasks","measure","bring","notes"].forEach(function(f){if(!String(ex[f]||"").trim()&&String(c[f]||"").trim()){ex[f]=c[f];n++;}});
+  if(!(ex.crew||[]).length&&(c.crew||[]).length){ex.crew=c.crew;ex.lead=c.lead||"";n++;}
+  return n?"filled":"same";
+}
 function ensureDay(k){if(!state.days[k])state.days[k]={note:"",items:[]};return state.days[k];}
 function cleanDays(){Object.keys(state.days).forEach(function(k){var d=state.days[k];if(!d.items.length&&!d.note)delete state.days[k];});}
 function newItem(){return {id:uid(),jobId:"",type:"install",start:"",area:"",crew:[],lead:"",leaveOff:"",tasks:"",measure:"",bring:"",notes:""};}
@@ -1430,10 +1574,21 @@ var formEl=null;
 function openForm(i){
   var f=FORMS[i];if(!f)return;
   if(/^https?:/.test(f[2])){window.open(f[2],"_blank","noopener");return;}
-  var url=SAFETY_URL+(f[2]?"?f="+f[2]:"");
+  if(navigator.onLine===false){toast("No signal. The safety forms need signal to open");return;}
+  var url=SAFETY_URL+(f[2]?"?f="+f[2]:"");formAt=Date.now();formSaid="";
   if(!formEl){formEl=document.createElement("div");formEl.id="formview";document.body.appendChild(formEl);}
-  formEl.innerHTML='<div class="fbar"><button class="btn sm" data-a="closeForm">&larr; Forms</button><b>'+esc(f[0])+'</b><a class="btn sm ghost" href="'+url+'" target="_blank" rel="noopener" aria-label="Open in browser">&#8599;</a></div><div class="fload">Loading form…</div><iframe onload="var l=this.parentNode.querySelector(\'.fload\');if(l)l.remove()" src="'+url+'" title="'+esc(f[0])+'" allow="camera;geolocation"></iframe>';
+  formEl.innerHTML='<div class="fbar"><button class="btn sm" data-a="closeForm">&larr; Forms</button><b>'+esc(f[0])+'</b><a class="btn sm ghost" href="'+url+'" target="_blank" rel="noopener" aria-label="Open in browser">&#8599;</a></div><div class="fnote" id="fnote">Not sent yet. Leaving now loses what you filled in. Tap Leave to go anyway.</div><div class="fload">Loading form…</div><iframe onload="var l=this.parentNode.querySelector(\'.fload\');if(l)l.remove()" src="'+url+'" title="'+esc(f[0])+'" allow="camera;geolocation"></iframe>';
   formEl.hidden=false;document.documentElement.style.overflow="hidden";
+  clearTimeout(formT);formT=setTimeout(function(){var l=formEl&&formEl.querySelector(".fload");if(l)l.textContent="Still loading. The signal may be weak here.";},12000);
+}
+/* the form tells the board when something was filled in and when it was sent; if it says nothing, go by how long it was open */
+var formAt=0,formSaid="",formT=null;
+window.addEventListener("message",function(e){if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin))return;var v=e.data&&e.data.rwSafety;if(v==="filling"||v==="sent")formSaid=v;});
+function leaveForm(){
+  var b=formEl&&formEl.querySelector('[data-a="closeForm"]'),risky=formSaid==="filling"||(!formSaid&&Date.now()-formAt>20000);
+  if(b&&risky&&!b.getAttribute("data-armed")){b.setAttribute("data-armed","1");b.classList.add("arm");b.textContent="Leave";var n=document.getElementById("fnote");n.style.display="block";if(!formSaid)n.textContent="Make sure the form was sent first. Tap Leave to go back.";
+    setTimeout(function(){if(b.isConnected){b.removeAttribute("data-armed");b.classList.remove("arm");b.innerHTML="&larr; Forms";n.style.display="none";}},6000);return;}
+  closeForm();
 }
 function closeForm(){if(formEl){formEl.hidden=true;formEl.innerHTML="";}document.documentElement.style.overflow="";}
 
@@ -1537,7 +1692,7 @@ function notifySend(btn){
     P.s+=((calm?1.02:1.045)-P.s)*.22;
     D.row.style.transform="translate("+D.dx+"px,"+D.dy+"px) rotate("+P.a.toFixed(2)+"deg) scale("+P.s.toFixed(3)+")";
     D.raf=requestAnimationFrame(paint);}
-  function start(){var L=document.querySelector(".rlist");if(!L||!D||settling)return;D.live=true;D.list=L;D.rows=rows();
+  function start(){var L=document.querySelector(".rlist");if(!L||!D||settling)return;D.live=true;dragging=true;D.list=L;D.rows=rows();D.keys=D.rows.map(function(r){return r.getAttribute("data-mk");});
     D.tops=D.rows.map(function(r){return r.getBoundingClientRect().top;});D.h=D.rows[1]?D.tops[1]-D.tops[0]:D.row.offsetHeight+8;
     L.classList.add("dragging");D.row.classList.remove("lift");D.row.classList.add("drag");D.to=D.from;D.dy=0;D.dx=0;
     D.p={t:performance.now(),ly:0,vy:0,a:0,av:0,s:1.02};D.raf=requestAnimationFrame(paint);
@@ -1552,7 +1707,8 @@ function notifySend(btn){
   function finish(){if(!D)return;var d0=D;D=null;clearTimeout(d0.hold);d0.row.classList.remove("lift");
     if(!d0.live)return;cancelAnimationFrame(d0.raf);
     function commit(){d0.list.classList.remove("dragging");
-      var day=state.days[cur];if(day&&d0.to!==d0.from){var it=day.items.splice(d0.from,1)[0];day.items.splice(d0.to,0,it);reorderDirty=true;queueOrderSave();}
+      var day=state.days[cur];dragging=false;if(day&&d0.to!==d0.from){var ks=d0.keys;ks.splice(d0.to,0,ks.splice(d0.from,1)[0]);
+        var at=function(x){var n=ks.indexOf(mk(x));return n<0?ks.length:n;};day.items=day.items.map(function(x,n){return [at(x),n,x];}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1];}).map(function(x){return x[2];});reorderDirty=true;queueOrderSave();}
       d0.rows.forEach(function(r){r.style.transform="";r.classList.remove("drag","settle");});settling=false;render();}
     if(calm)return commit();
     /* drop: the card swings level and settles into its new slot, then the list redraws */
@@ -1603,10 +1759,12 @@ function notifySend(btn){
 })();
 document.addEventListener("click",function(e){
   var b=e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a"),i=+b.getAttribute("data-i"),d;
+  /* the list may have changed under this button since it was drawn: go by the card itself */
+  var cb=b.closest("[data-mk]");if(cb){i=idxOf(cur,cb.getAttribute("data-mk"));if(i<0){toast("That job just changed. Have another look");render();return;}}
   switch(a){
   case "go":go(b.getAttribute("data-v"),view==="jobs"||view==="crew"||view==="off"||view==="forms"?null:cur);break;
   case "openForm":openForm(i);break;
-  case "closeForm":closeForm();break;
+  case "closeForm":leaveForm();break;
   case "offSend":offSend(b);break;
   case "offSet":offSet(b.getAttribute("data-id"),b.getAttribute("data-s"),b);break;
   case "toggleEdit":if(reorder)endReorder();if(editing()){editMode=false;}else if(!pin){askPin();break;}else{editMode=true;}try{localStorage.setItem("cjb-edit",editMode?"1":"0");}catch(x){}render();break;
@@ -1614,7 +1772,7 @@ document.addEventListener("click",function(e){
   case "enterCode":var cv=(document.getElementById("code-in")||{}).value;cv=String(cv||"").trim();if(!cv){toast("Type the code first");return;}code=cv;try{localStorage.setItem("cjb-code",cv);}catch(x){}codeTry=true;load();break;
   case "noteNext":(function(){
     var ta=document.querySelector('[data-inote="'+i+'"]'),src=day(cur).items[i];if(!src)return;
-    if(ta)src.notes=ta.value;
+    if(ta&&ta.value!==(src.notes||"")){src.notes=ta.value;}
     if(!src.notes||!src.notes.trim()){toast("Type a note first");return;}
     var sj=itemJob(src),same=function(it){var x=itemJob(it);return sj?(x&&x.id===sj.id):(it.jobName||"")===(src.jobName||"");};
     var ks=Object.keys(state.days).filter(function(k){return k>cur;}).sort(),hit=null,hk=null;
@@ -1625,10 +1783,10 @@ document.addEventListener("click",function(e){
     if((hit.notes||"").indexOf(t)===-1)hit.notes=(hit.notes&&hit.notes.trim()?hit.notes.trim()+"\n":"")+t;
     save("Note copied to "+longDate(hk));
   })();break;
-  case "lock":if(reorder)endReorder();pin="";editMode=false;try{localStorage.removeItem("cjb-pin");localStorage.setItem("cjb-edit","0");}catch(x){}render();toast("Locked — tap the logo 5 times to unlock");break;
-  case "checkPin":var pv=document.getElementById("pin-in").value.trim();if(!pv)return;b.textContent="Checking…";post({action:"checkPin",pin:pv}).then(function(r){if(r&&r.ok){pin=pv;try{localStorage.setItem("cjb-pin",pv);}catch(x){}if(r.crewCode){code=r.crewCode;try{localStorage.setItem("cjb-code",code);}catch(x){}if(loadErr==="code")load();}editMode=true;try{localStorage.setItem("cjb-edit","1");}catch(x){}closeModal();render();loadOffList();toast("Unlocked on this device");}else{b.textContent="Unlock";toast(r&&r.error==="locked"?"Too many wrong tries — PIN locked for 15 minutes":"Wrong PIN");}}).catch(function(){b.textContent="Unlock";toast("Couldn't check — no signal?");});break;
-  case "prevDay":go("day",addWorkdays(cur,-1));break;
-  case "nextDay":go("day",addWorkdays(cur,1));break;
+  case "lock":flushNote();if(reorder)endReorder();if(dirty&&!b.getAttribute("data-armed")){b.setAttribute("data-armed","1");toast("Some changes aren't sent yet. Tap the lock again to lock anyway; they stay on this phone");break;}pin="";editMode=false;try{localStorage.removeItem("cjb-pin");localStorage.setItem("cjb-edit","0");}catch(x){}render();toast("Locked — tap the logo 5 times to unlock");break;
+  case "checkPin":var pv=document.getElementById("pin-in").value.trim();if(!pv)return;b.textContent="Checking…";post({action:"checkPin",pin:pv}).then(function(r){if(r&&r.ok){pin=pv;try{localStorage.setItem("cjb-pin",pv);}catch(x){}if(r.crewCode){code=r.crewCode;try{localStorage.setItem("cjb-code",code);}catch(x){}if(loadErr==="code")load();}editMode=true;try{localStorage.setItem("cjb-edit","1");}catch(x){}closeModal();render();loadOffList();toast("Unlocked on this device");saveErr="";pushSave();}else{b.textContent="Unlock";toast(r&&r.error==="locked"?"Too many wrong tries — PIN locked for 15 minutes":"Wrong PIN");}}).catch(function(){b.textContent="Unlock";toast("Couldn't check — no signal?");});break;
+  case "prevDay":go("day",stepDay(cur,-1));break;
+  case "nextDay":go("day",stepDay(cur,1));break;
   case "toToday":go("day",todayKey());break;
   case "checkUpd":checkUpdates(b);break;
   case "pushOn":pushOn(b);break;
@@ -1636,7 +1794,7 @@ document.addEventListener("click",function(e){
   case "notifySend":notifySend(b);break;
   case "reorder":if(reorder)endReorder();else{reorder=true;render();}break;
   case "wfold":var wk2=b.getAttribute("data-k");wFoldSet(wk2,!FOLD[wk2+"|W"]);break;
-  case "wfoldAll":var allw=!wFoldAllState(),mw=monday(cur);for(var wi=0;wi<5;wi++)wFoldSet(addDays(mw,wi),allw);break;
+  case "wfoldAll":var allw=!wFoldAllState(),mw=weekKeys(monday(cur));mw.forEach(function(k){wFoldSet(k,allw);});break;
   case "fold":if(e.target.closest("a"))return;var se=b.closest(".site");foldSet(i,!se.classList.contains("folded"));var fb=se.querySelector(".fold");if(fb)fb.setAttribute("aria-expanded",String(!se.classList.contains("folded")));break;
   case "foldAll":var all=!foldAllState();day(cur).items.forEach(function(it,k){foldSet(k,all);});break;
   case "prevWeek":go("week",addDays(monday(cur),-7));break;
@@ -1644,24 +1802,32 @@ document.addEventListener("click",function(e){
   case "toThisWeek":go("week",todayKey());break;
   case "openDay":go("day",b.getAttribute("data-k"));break;
   case "copyDay":copy(dayText(cur));break;
-  case "copyWeek":var m=monday(cur),parts=[];if(state.weeks[m])parts.push("WEEK OF "+shortDate(m).toUpperCase()+"\n"+state.weeks[m]);for(var x=0;x<5;x++)parts.push(dayText(addDays(m,x)));copy(parts.join("\n\n————————\n\n"));break;
-  case "addItem":draft=newItem();draftIdx=-1;draftDay=cur;itemForm();break;
-  case "addItemOn":cur=b.getAttribute("data-k");draft=newItem();draftIdx=-1;draftDay=cur;itemForm();break;
-  case "editItem":draft=JSON.parse(JSON.stringify(day(cur).items[i]));draftIdx=i;draftDay=cur;itemForm();break;
-  case "pickCrew":grab();var id=b.getAttribute("data-id"),on=draft.crew.indexOf(id)>-1;
+  case "copyWeek":var m=monday(cur),parts=[];if(state.weeks[m])parts.push("WEEK OF "+shortDate(m).toUpperCase()+"\n"+state.weeks[m]);weekKeys(m).forEach(function(k){parts.push(dayText(k));});copy(parts.join("\n\n————————\n\n"));break;
+  case "addItem":draft=newItem();draft0=null;draftIdx=-1;draftDay=cur;itemForm();break;
+  case "addItemOn":cur=b.getAttribute("data-k");draft=newItem();draft0=null;draftIdx=-1;draftDay=cur;itemForm();break;
+  case "editItem":flushNote();draft=deep(day(cur).items[i]);if(!draft.crew)draft.crew=[];draft0=deep(draft);draftIdx=i;draftDay=cur;itemForm();break;
+  case "pickCrew":grab();formTouched=true;var id=b.getAttribute("data-id"),on=draft.crew.indexOf(id)>-1;
     if(!on){draft.crew.push(id);}else if(draft.lead!==id){draft.lead=id;}else{draft.lead="";draft.crew.splice(draft.crew.indexOf(id),1);}
-    itemForm();break;
-  case "saveItem":grab();if(!draft.jobId){toast("Pick a jobsite");return;}d=ensureDay(draftDay);if(draftIdx<0)d.items.push(draft);else d.items[draftIdx]=draft;closeModal();save();break;
-  case "repeatItem":var nk=addWorkdays(cur,1);ensureDay(nk).items.push(clone(day(cur).items[i]));save("Copied to "+longDate(nk));break;
+    itemForm(true);break;
+  case "saveItem":grab();if(!draft.jobId&&!draft.calId){toast("Pick a jobsite");return;}d=ensureDay(draftDay);
+    if(draftIdx<0){d.items.push(draft);closeModal();save();break;}
+    var at0=idxOf(draftDay,mk(draft));closeModal();
+    if(at0>-1){d.items[at0]=m3(draft0,draft,d.items[at0]);save();break;}   /* only what was changed in this form; the rest stays as it is now */
+    /* it was taken off the board (or moved on the calendar) while this form was open: keep the work as its own card */
+    if(draft.calId){var dj=itemJob(draft);draft.jobId=dj?dj.id:"";if(!dj)draft.jobName=draft.calTitle||"";draft.type=itType(draft);delete draft.calId;delete draft.jobManual;delete draft.typeManual;}
+    draft.id=uid();d.items.push(draft);save("Someone took that job off "+shortDate(draftDay)+". Your version was added back");break;
+  case "repeatItem":flushNote();var nk=addWorkdays(cur,1),rr=copyItem(day(cur).items[i],nk);if(rr==="same"){cleanDays();toast("That job is already on "+longDate(nk));break;}
+    save(rr==="filled"?"Already on "+longDate(nk)+", so its details were filled in":"Copied to "+longDate(nk));break;
   case "up":case "down":d=state.days[cur];var j2=a==="up"?i-1:i+1;var tmp=d.items[i];d.items[i]=d.items[j2];d.items[j2]=tmp;reorderDirty=true;render();queueOrderSave();break;
-  case "delItem":if(b.getAttribute("data-armed")){state.days[cur].items.splice(i,1);cleanDays();save("Removed");}else{b.setAttribute("data-armed","1");b.textContent="Tap again to remove";}break;
+  case "delItem":if(day(cur).items[i].calId){toast("This job comes from the calendar. Take it off the calendar and it comes off the board");break;}if(b.getAttribute("data-armed")){state.days[cur].items.splice(i,1);cleanDays();save("Removed");}else{b.setAttribute("data-armed","1");b.textContent="Tap again to remove";}break;
   case "editDayNote":textForm("Note for "+longDate(cur),day(cur).note,"saveDayNote");break;
   case "saveDayNote":ensureDay(cur).note=document.getElementById("t-val").value.trim();cleanDays();closeModal();save();break;
   case "editWeekNote":textForm("Note for week of "+shortDate(monday(cur)),state.weeks[monday(cur)],"saveWeekNote");break;
-  case "saveWeekNote":var v=document.getElementById("t-val").value.trim(),mk=monday(cur);if(v)state.weeks[mk]=v;else delete state.weeks[mk];closeModal();save();break;
+  case "saveWeekNote":var v=document.getElementById("t-val").value.trim(),wkk=monday(cur);if(v)state.weeks[wkk]=v;else delete state.weeks[wkk];closeModal();save();break;
   case "copyDayTo":dateForm("Copy "+longDate(cur)+" to…","doCopyDay");break;
-  case "doCopyDay":var tk=document.getElementById("d-val").value;if(!tk)return;var src=day(cur),dst=ensureDay(tk);src.items.forEach(function(it){dst.items.push(clone(it));});closeModal();save("Copied to "+longDate(tk));break;
-  case "copyWeekNext":var m0=monday(cur),n=0;for(var y=0;y<5;y++){var s=day(addDays(m0,y));if(s.items.length){var dd=ensureDay(addDays(m0,y+7));s.items.forEach(function(it){dd.items.push(clone(it));n++;});}}if(!n){toast("Nothing to copy");return;}save(n+" sites copied to next week");break;
+  case "doCopyDay":var tk=document.getElementById("d-val").value;if(!tk){toast("Pick a date");return;}if(tk===cur){toast("That's the day you're copying from. Pick another date");return;}
+    var cn=0;day(cur).items.slice().forEach(function(it){if(copyItem(it,tk)!=="same")cn++;});closeModal();if(!cn){cleanDays();toast("Those jobs are already on "+longDate(tk));break;}save("Copied to "+longDate(tk));break;
+  case "copyWeekNext":var m0=monday(cur),n=0;for(var y=0;y<7;y++){day(addDays(m0,y)).items.slice().forEach(function(it){if(copyItem(it,addDays(m0,y+7))!=="same")n++;});}if(!n){cleanDays();toast("Nothing new to copy");return;}save(n+" sites copied to next week");break;
   case "addJob":jobForm(null,false);break;
   case "editJob":jobForm(job(b.getAttribute("data-id")),false);break;
   case "jobBack":itemForm();break;
@@ -1680,46 +1846,52 @@ document.addEventListener("click",function(e){
   case "markUndo":var mid=b.getAttribute("data-id"),xm=wFind(mid),us=xm?wStat(xm):"shop";
     if(us==="done"&&xm.mark.shop)setMark(mid,"done","","");else if(us==="back"&&xm.mark.shop)setMark(mid,"paint",xm.mark.shop);else setMark(mid,"ready");break;
   case "cover":coverModal(b.getAttribute("data-id"));break;
-  case "jobsBy":jobsBy=b.getAttribute("data-v");try{localStorage.setItem("cjb-jobsby",jobsBy);}catch(x){}render();break;
-  case "addColRow":readJobForm();jobDraft.colours.push({a:"",c:""});var keepTop=modalEl.scrollTop;jobFormDraw();modalEl.scrollTop=keepTop;var rows=document.querySelectorAll(".j-ca");if(rows.length)rows[rows.length-1].focus();break;
-  case "delColRow":readJobForm();jobDraft.colours.splice(+b.getAttribute("data-i"),1);if(!jobDraft.colours.length)jobDraft.colours=[{a:"",c:""}];var keepTop2=modalEl.scrollTop;jobFormDraw();modalEl.scrollTop=keepTop2;break;
+  case "jobsBy":jobsBy=b.getAttribute("data-v");weldTry=0;try{localStorage.setItem("cjb-jobsby",jobsBy);}catch(x){}render();break;
+  case "addColRow":readJobForm();jobDraft.colours.push({a:"",c:""});var keepTop=modalEl.scrollTop;jobFormDraw(true);formTouched=true;modalEl.scrollTop=keepTop;var rows=document.querySelectorAll(".j-ca");if(rows.length)rows[rows.length-1].focus();break;
+  case "delColRow":readJobForm();jobDraft.colours.splice(+b.getAttribute("data-i"),1);if(!jobDraft.colours.length)jobDraft.colours=[{a:"",c:""}];var keepTop2=modalEl.scrollTop;jobFormDraw(true);formTouched=true;modalEl.scrollTop=keepTop2;break;
   case "saveJob":
     readJobForm();if(!jobDraft.name){toast("Give it a name");return;}
+    if(jobDraft.chanH&&!/^(\d+(\.\d+)?|\.\d+|(\d+[ -])?\d+\/\d+)\s*("|in)?$/.test(jobDraft.chanH)){toast("Block height should be a number in inches, like 3 or 3 1/2");return;}
+    var twin=state.jobs.filter(function(x){return x.id!==jobDraft.id&&x.name.trim().toLowerCase()===jobDraft.name.toLowerCase();})[0];
+    if(twin&&b.getAttribute("data-armed")!==jobDraft.name){b.setAttribute("data-armed",jobDraft.name);b.textContent="Save anyway";toast("There's already a jobsite called "+twin.name+". Tap Save anyway if this is a different one");return;}
     jobDraft.colours=jobDraft.colours.filter(function(x){return x.c;});jobDraft.colour=jobDraft.colours.length?jobDraft.colours[0].c:"";
-    var ex=job(jobDraft.id);if(ex){for(var k2 in jobDraft)ex[k2]=jobDraft[k2];}else state.jobs.push(jobDraft);
-    if(jobBack){draft.jobId=jobDraft.id;itemForm();state.updatedAt=Date.now();}else{closeModal();save();}break;
-  case "delJob":if(b.getAttribute("data-armed")){var did=jobDraft.id;state.jobs=state.jobs.filter(function(x){return x.id!==did;});closeModal();save("Jobsite deleted");}else{b.setAttribute("data-armed","1");b.textContent="Tap again to delete";}break;
-  case "addCrew":var nm=document.getElementById("newCrew").value.trim();if(!nm)return;state.crew.push({id:uid(),name:nm});save("Added "+nm);break;
+    var ex=job(jobDraft.id);if(ex){var jm=job0?m3(job0,jobDraft,ex):jobDraft;for(var k2 in jm)ex[k2]=jm[k2];}else state.jobs.push(jobDraft);
+    if(jobBack){draft.jobId=jobDraft.id;if(draft.calId)draft.jobManual=jobDraft.id;itemForm();formTouched=true;save("Jobsite saved");}else{closeModal();save();}break;
+  case "delJob":if(b.getAttribute("data-armed")){var did=jobDraft.id,dnm=jobDraft.name;
+    Object.keys(state.days).forEach(function(k){(state.days[k].items||[]).forEach(function(it){if(it.jobManual===did)delete it.jobManual;if(it.jobId===did&&!it.calId)it.jobName=dnm;});});   /* its cards keep the name */
+    state.jobs=state.jobs.filter(function(x){return x.id!==did;});closeModal();save("Jobsite deleted");}else{b.setAttribute("data-armed","1");b.textContent="Tap again to delete";}break;
+  case "addCrew":var nm=document.getElementById("newCrew").value.trim();if(!nm){toast("Type a name first");return;}if(state.crew.some(function(x){return x.name.trim().toLowerCase()===nm.toLowerCase();})){toast(nm+" is already on the crew list");return;}newCrewTxt="";document.getElementById("newCrew").value="";state.crew.push({id:uid(),name:nm});save("Added "+nm);break;
   case "renCrew":var c=state.crew.filter(function(x){return x.id===b.getAttribute("data-id");})[0];openModal('<h2>Rename</h2><input id="t-val" value="'+esc(c.name)+'"><div class="mrow"><button class="btn ghost" data-a="close">Cancel</button><button class="btn pri" data-a="saveRen" data-id="'+c.id+'">Save</button></div>');break;
-  case "saveRen":var c2=state.crew.filter(function(x){return x.id===b.getAttribute("data-id");})[0];var nv=document.getElementById("t-val").value.trim();if(nv)c2.name=nv;closeModal();save();break;
-  case "delCrew":if(b.getAttribute("data-armed")){var cid=b.getAttribute("data-id");state.crew=state.crew.filter(function(x){return x.id!==cid;});save("Removed");}else{b.setAttribute("data-armed","1");b.textContent="Tap again";}break;
+  case "saveRen":var c2=state.crew.filter(function(x){return x.id===b.getAttribute("data-id");})[0];var nv=document.getElementById("t-val").value.trim();if(!nv){toast("Type a name first");return;}if(!c2){closeModal();toast("That name was removed on another device");break;}if(state.crew.some(function(x){return x!==c2&&x.name.trim().toLowerCase()===nv.toLowerCase();})){toast(nv+" is already on the crew list");return;}c2.name=nv;closeModal();save();break;
+  case "delCrew":if(b.getAttribute("data-armed")){var cid=b.getAttribute("data-id"),td=realToday();
+    Object.keys(state.days).forEach(function(k){if(k>=td)(state.days[k].items||[]).forEach(function(it){if(it.crew&&it.crew.indexOf(cid)>-1)it.crew=it.crew.filter(function(x){return x!==cid;});if(it.lead===cid)it.lead="";});});
+    state.crew=state.crew.filter(function(x){return x.id!==cid;});save("Removed");}else{b.setAttribute("data-armed","1");b.textContent="Tap again";}break;
+  case "unlock":askPin();break;
+  case "sendNow":if(navigator.onLine===false){toast("Still no signal");break;}toast("Sending…");retryN=0;sendAll();break;
+  case "offDrop":offQ=offQ.filter(function(x){return x.id!==b.getAttribute("data-id");});offKeep();render();break;
   case "close":closeModal();break;
   case "theme":themeForm();break;
   case "setTheme":try{localStorage.setItem(THEME_KEY,b.getAttribute("data-t"));}catch(x){}if(b.getAttribute("data-t")==="xmas")xshake.enable();applyTheme();themeForm();break;
   case "shakeOn":xshake.enable();xsnow.burst(1.2);break;
   }
 });
-modalEl.addEventListener("click",function(e){if(e.target===modalEl)closeModal();});
+modalEl.addEventListener("click",function(e){if(e.target===modalEl)softClose();});
 document.addEventListener("input",function(e){if(e.target.id==="jq"){q=e.target.value;var p=e.target.selectionStart;render();var el=document.getElementById("jq");el.focus();try{el.setSelectionRange(p,p);}catch(x){}}});
-document.addEventListener("keydown",function(e){if(e.key==="Escape"&&formEl&&!formEl.hidden){closeForm();return;}if(e.key==="Escape"&&!modalEl.hidden)closeModal();if(e.key==="Enter"&&e.target.id==="pin-in"){var pb=document.querySelector('[data-a="checkPin"]');if(pb)pb.click();}if(e.key==="Enter"&&e.target.id==="newCrew"){var bb=document.querySelector('[data-a="addCrew"]');if(bb)bb.click();}});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&formEl&&!formEl.hidden){leaveForm();return;}if(e.key==="Escape"&&!modalEl.hidden)softClose();if(e.key==="Enter"&&e.target.id==="pin-in"){var pb=document.querySelector('[data-a="checkPin"]');if(pb)pb.click();}if(e.key==="Enter"&&e.target.id==="newCrew"){var bb=document.querySelector('[data-a="addCrew"]');if(bb)bb.click();}});
 
 document.addEventListener("input",function(e){if(e.target.classList&&e.target.classList.contains("j-cc")){var sw=e.target.parentNode.querySelector(".csw");if(sw)sw.setAttribute("style",swStyle(e.target.value));}});
 /* inline notes on site cards (manager): saves when you tap away, or after 2 s of no typing */
 var noteTimer=null;
-var pendingNote=null;
-function noteSave(el,again){
-  var dk=el.getAttribute("data-iday")||cur,iid=el.getAttribute("data-iid"),d=state.days[dk];if(!d)return;
-  var it=null,i=-1;d.items.forEach(function(x,k){if(x.id===iid){it=x;i=k;}});if(!it){i=+el.getAttribute("data-inote");it=d.items[i];}if(!it)return;
-  if(!again&&(it.notes||"")===el.value)return;
-  it.notes=el.value;localRev++;
-  var stEl=function(){return document.querySelector('[data-iid="'+iid+'"]')&&document.querySelector('[data-inst="'+i+'"]');};
-  var st=stEl();if(st)st.textContent="Saving…";
-  state.updatedAt=Date.now();try{localStorage.setItem("cjb-cache",JSON.stringify(state));}catch(e){}
-  if(saving){pendingNote=el;return;}
-  saving=true;var sent=null;
-  latestMerged().then(function(m){adopt(m);sent=deep(state);return post({action:"save",pin:pin,state:state});}).then(function(r){saving=false;var s2=stEl();if(s2)s2.textContent=(r&&r.ok)?"✓ Saved — crew can see it":"Couldn't save — tap away to try again";if(r&&r.ok){state.updatedAt=r.updatedAt;sent.updatedAt=r.updatedAt;base=sent;}setTimeout(saveNext,0);}).catch(function(){saving=false;var s2=stEl();if(s2)s2.textContent="No signal — will try again when you tap away";setTimeout(saveNext,0);});
+var noteAt=null;
+function noteUI(txt){if(!noteAt)return;[].slice.call(document.querySelectorAll(".inote")).forEach(function(t){if(t.getAttribute("data-iid")===noteAt.m&&t.getAttribute("data-iday")===noteAt.k){var st=t.parentNode.querySelector(".inote-st");if(st)st.textContent=txt;}});}
+function noteSave(el){
+  var dk=el.getAttribute("data-iday")||cur,m=el.getAttribute("data-iid"),n=idxOf(dk,m);if(n<0)return;
+  var it=state.days[dk].items[n];if((it.notes||"")===el.value)return;
+  it.notes=el.value;noteAt={k:dk,m:m};noteUI("Saving…");markDirty();pushSave();
 }
-document.addEventListener("input",function(e){if(e.target.classList&&e.target.classList.contains("inote")){var el=e.target;var st=document.querySelector('[data-inst="'+el.getAttribute("data-inote")+'"]');if(st)st.textContent="…";clearTimeout(noteTimer);noteTimer=setTimeout(function(){noteSave(el);},2000);}});
+/* leaving the page or the day: put the note being typed in the board first */
+function flushNote(){clearTimeout(noteTimer);if(typingNote())noteSave(document.activeElement);}
+document.addEventListener("input",function(e){if(e.target.classList&&e.target.classList.contains("inote")){var el=e.target;var st=el.parentNode.querySelector(".inote-st");if(st)st.textContent="…";clearTimeout(noteTimer);noteTimer=setTimeout(function(){noteSave(el);},2000);}});
 document.addEventListener("focusout",function(e){if(e.target.classList&&e.target.classList.contains("inote")){clearTimeout(noteTimer);noteSave(e.target);}});
 function typingNote(){var a=document.activeElement;return !!(a&&a.classList&&a.classList.contains("inote"));}
 /* manager unlock: tap the logo 5 times quickly, or hold it 2 seconds (same as Shop Cuts) */
@@ -1736,7 +1908,7 @@ function typingNote(){var a=document.activeElement;return !!(a&&a.classList&&a.c
 })();
 var tx=null,ty=null;
 document.addEventListener("touchstart",function(e){if(view!=="day"||!modalEl.hidden||e.touches.length!==1){tx=null;return;}tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
-document.addEventListener("touchend",function(e){if(tx===null)return;var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8){go("day",addWorkdays(cur,dx<0?1:-1));}},{passive:true});
+document.addEventListener("touchend",function(e){if(tx===null)return;var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8){go("day",stepDay(cur,dx<0?1:-1));}},{passive:true});
 function calmMo(){try{return matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}}
 /* groups (Sites, Colours, Cover Sheets) open and close smoothly: quick to open, quicker to close */
 document.addEventListener("click",function(e){
@@ -1748,7 +1920,7 @@ document.addEventListener("click",function(e){
   d._mo=d.animate([{height:h0+"px"},{height:h1+"px"}],{duration:op?250:160,easing:op?"ease-out":"ease-in"});
   d._mo.onfinish=d._mo.oncancel=function(){d._mo=null;d.style.overflow="";if(!op)d.open=false;};
 },true);
-readHash();render();load();loadWx();
+if(state.jobs.length)base=deep(state);restoreUnsent();readHash();render();load();loadWx();setTimeout(function(){sendMarks();sendOff();},1500);
 })();
 </script>
 <div style="position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:99;background:#7B2CBF;color:#fff;font:800 14px/1 system-ui;padding:8px 14px;border-radius:20px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)">PREVIEW · Crew Board</div></body></html>
