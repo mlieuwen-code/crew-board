@@ -780,7 +780,7 @@ function askPin(){
 var lastDefault=todayKey();
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"){var nd=todayKey();if(nd!==lastDefault){if(view==="day"&&cur===lastDefault&&modalEl.hidden)go("day",nd);lastDefault=nd;}loadWx();sendAll();if(modalEl.hidden&&!saving&&!typingNote())load(true);}});
 setInterval(function(){if(document.visibilityState==="visible"&&modalEl.hidden&&!saving&&!typingNote())load(true);},5*60*1000);
-var APP_VERSION="2026.12.24-4";
+var APP_VERSION="2026.12.24-5";
 /* Check for updates: get the newest app from GitHub; reload if it changed, otherwise refresh the schedule */
 function checkUpdates(btn){
   if(btn){btn.disabled=true;btn.textContent="Checking…";}
@@ -916,9 +916,9 @@ var xsnow=(function(){
   return {start:start,stop:stop,burst:burst,on:function(){return on;},count:function(){return [flakes.length,flakes.filter(function(f){return f.g;}).length];}};
 })();
 window.xmasSnow=xsnow;
-/* Christmas theme: shake the phone and it snows harder. iPhones only send motion after "Allow" (asked once, on a tap) */
+/* Christmas theme: shake the phone and it snows harder. iPhones only send motion after "Allow" */
 var xshake=(function(){
-  var KEY="cjb-shake",ax=null,ay=null,az=null,hits=[],lastB=0,listening=false,asked=false;
+  var ax=null,ay=null,az=null,hits=[],lastB=0,listening=false,asked=false;
   function onMotion(e){var a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
     if(ax!==null){var d=Math.abs(a.x-ax)+Math.abs(a.y-ay)+Math.abs(a.z-az),t=Date.now();
       if(d>24){hits.push(t);hits=hits.filter(function(h){return t-h<600;});
@@ -928,12 +928,10 @@ var xshake=(function(){
   var needsAsk=typeof DeviceMotionEvent!=="undefined"&&typeof DeviceMotionEvent.requestPermission==="function";
   /* call from a tap: asks the phone for motion (iPhone), then listens */
   function enable(){if(!needsAsk){listen();return;}if(asked)return;asked=true;
-    DeviceMotionEvent.requestPermission().then(function(r){try{localStorage.setItem(KEY,r==="denied"?"0":"1");}catch(x){}if(r!=="denied")listen();}).catch(function(){asked=false;});}
+    DeviceMotionEvent.requestPermission().then(function(r){if(r==="denied")asked=false;else listen();}).catch(function(){asked=false;});}
+  /* never ask by itself: an iPhone forgets the answer every time the app is closed, so asking on the first tap meant asking every time.
+     Only the Turn on shake button asks */
   if(!needsAsk)listen();
-  else{var no=false;try{no=localStorage.getItem(KEY)==="0";}catch(x){}
-    /* motion needs a tap first: the first tap of each visit in the Christmas theme asks (an iPhone shows "Allow" once; most phones just say yes).
-       Someone who said Don't Allow isn't asked again; Turn on shake in the theme panel asks again */
-    if(!no)document.addEventListener("click",function f(){if(document.documentElement.getAttribute("data-theme")==="xmas"){document.removeEventListener("click",f,true);enable();}},true);}
   return {enable:enable,needsAsk:needsAsk};
 })();
 /* ---------- themes: each phone picks its own (saved on the device) ---------- */
@@ -956,7 +954,7 @@ function themeForm(){
   var cur=savedTheme();
   openModal('<h2>🎨 Theme</h2><p style="margin:0;color:var(--muted);font-weight:500">Just for this phone. Auto follows your phone: Ridgeway in the day, Ridgeway Night in dark mode.</p><div class="themes">'+
     THEMES.map(function(t){return '<button type="button" class="th" data-a="setTheme" data-t="'+t[0]+'" aria-pressed="'+(cur===t[0])+'"><i style="'+(t[0]==="auto"?'background:linear-gradient(90deg,#EDF1F5 50%,#0B1722 50%)':'background:'+t[2])+';outline:1px solid #0002"><u style="background:'+t[4]+'"></u><b style="background:'+t[3]+'"></b></i><span>'+t[1]+'</span></button>';}).join("")+
-    '</div>'+(cur==="xmas"?'<p class="shakenote">❄️ Shake your phone to make it snow.'+(xshake.needsAsk?' <button type="button" class="btn sm" data-a="shakeOn">Turn on shake</button>':'')+'</p>':'')+'<div class="mrow"><button class="btn pri" data-a="close">Done</button></div>');
+    '</div>'+(cur==="xmas"?'<p class="shakenote">❄️ Shake your phone to make it snow.'+(xshake.needsAsk?' Your phone will ask to allow motion, and iPhones ask again each time the app is opened. <button type="button" class="btn sm" data-a="shakeOn">Turn on shake</button>':'')+'</p>':'')+'<div class="mrow"><button class="btn pri" data-a="close">Done</button></div>');
 }
 /* ---------- weather (Open-Meteo, free, no key) — one forecast for the area ---------- */
 var WX_LAT=49.05,WX_LON=-122.31,WX_PLACE="Abbotsford",WX={},wxAt=0;
@@ -1993,7 +1991,7 @@ document.addEventListener("click",function(e){
   case "offDrop":offQ=offQ.filter(function(x){return x.id!==b.getAttribute("data-id");});offKeep();render();break;
   case "close":closeModal();break;
   case "theme":themeForm();break;
-  case "setTheme":try{localStorage.setItem(THEME_KEY,b.getAttribute("data-t"));}catch(x){}if(b.getAttribute("data-t")==="xmas")xshake.enable();applyTheme();themeForm();break;
+  case "setTheme":try{localStorage.setItem(THEME_KEY,b.getAttribute("data-t"));}catch(x){}applyTheme();themeForm();break;
   case "shakeOn":xshake.enable();xsnow.burst(1.2);break;
   }
 });
