@@ -35,7 +35,36 @@ const SEED = { crew: [], jobs: [], days: {}, weeks: {} };   // empty starter; th
 
 /* ---- security checks ---- */
 function norm_(c) { return String(c || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }   // capitals and spaces don't matter
-function codeOk_(c) { return !CREW_CODE || norm_(c) === norm_(CREW_CODE); }
+const CODE_MAX_TRIES = 10, CODE_LOCK_MIN = 15;  // 10 different wrong crew codes → new phones wait 15 minutes
+// Checks the crew code. '' = fine, 'code' = wrong or missing, 'codelocked' = too many wrong guesses lately.
+// The same wrong code sent again (a phone with an old code saved) counts once. A phone that has already been in
+// carries a pass (dev), so a stranger guessing codes can't shut the crew out.
+function codeErr_(p) {
+  if (!CREW_CODE) return '';
+  const c = norm_(p && p.code).slice(0, 60);
+  if (!c) return 'code';
+  const cache = CacheService.getScriptCache(), known = devOk_(p.dev);
+  if (!known && cache.get('codeLock')) return 'codelocked';
+  if (c === norm_(CREW_CODE)) return '';
+  if (known) return 'code';
+  const lock = LockService.getScriptLock(), got = lock.tryLock(5000);
+  try {
+    let bad = []; try { bad = JSON.parse(cache.get('codeBad') || '[]'); } catch (x) {}
+    if (bad.indexOf(c) < 0) bad.push(c);
+    if (bad.length >= CODE_MAX_TRIES) { cache.put('codeLock', '1', CODE_LOCK_MIN * 60); cache.remove('codeBad'); }
+    else cache.put('codeBad', JSON.stringify(bad), CODE_LOCK_MIN * 60);
+  } finally { if (got) lock.releaseLock(); }
+  return 'code';
+}
+// A phone's pass: a random id signed with a key only this script knows. Changing the crew code cancels every pass.
+function devSign_(id) {
+  const props = PropertiesService.getScriptProperties();
+  let key = props.getProperty('DEV_KEY');
+  if (!key) { key = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('DEV_KEY', key); }
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(id + '|' + norm_(CREW_CODE), key)).replace(/=+$/, '');
+}
+function devOk_(dev) { const m = /^([a-f0-9-]{36})\.([\w-]{20,60})$/.exec(String(dev || '')); return !!m && devSign_(m[1]) === m[2]; }
+function devNew_() { const id = Utilities.getUuid(); return id + '.' + devSign_(id); }
 function pinLocked_() { return !!CacheService.getScriptCache().get('pinLock'); }
 // true only for the right PIN while not locked out; wrong tries are counted and lock the PIN for a while
 function pinOk_(p) {
@@ -58,12 +87,16 @@ function doGet(e) {
   const action = (e && e.parameter && e.parameter.action) || 'board';
   try {
     if (action === 'board') {
-      if (!codeOk_(e.parameter.code)) return json_({ ok: false, error: 'code' });
-      return json_({ ok: true, state: boardWithCalendar_() });
+      const bad = codeErr_(e.parameter);
+      if (bad) return json_({ ok: false, error: bad });
+      const out = { ok: true, state: boardWithCalendar_() };
+      if (CREW_CODE && !devOk_(e.parameter.dev)) out.dev = devNew_();   // the phone keeps this pass
+      return json_(out);
     }
     if (action === 'ping') return json_({ ok: true });
     if (action === 'welded') {
-      if (!codeOk_(e.parameter.code)) return json_({ ok: false, error: 'code' });
+      const bad = codeErr_(e.parameter);
+      if (bad) return json_({ ok: false, error: bad });
       return json_(weldedList_());
     }
     if (action === 'vapid') return json_({ ok: true, key: PropertiesService.getScriptProperties().getProperty('vapidPublic') || '' });
@@ -82,7 +115,8 @@ function doPost(e) {
       return json_({ ok: true, crewCode: CREW_CODE });   // the manager's phone also gets the crew code
     }
     // everything below needs the crew code (manager actions also need the PIN)
-    if (body.action !== 'unsubscribe' && !codeOk_(body.code)) return json_({ ok: false, error: 'code' });
+    const badCode = body.action === 'unsubscribe' ? '' : codeErr_(body);
+    if (badCode) return json_({ ok: false, error: badCode });
     // ---- push notifications (phones that turned them on; manager sends) ----
     if (body.action === 'subscribe') return withLock_(() => {
       const sub = body.sub || {}, k = sub.keys || {};
@@ -301,7 +335,55 @@ function readState_() {
   st.crew = st.crew || []; st.jobs = st.jobs || []; st.days = st.days || {}; st.weeks = st.weeks || {}; st.timeOff = st.timeOff || [];
   return st;
 }
-function writeState_(st) { dataFile_().setContent(JSON.stringify(st)); }
+function writeState_(st) {
+  try { backupDaily_(); } catch (err) { console.warn('backup failed: ' + err); }   // a backup problem never stops a save
+  dataFile_().setContent(JSON.stringify(st));
+}
+
+/* ---------- daily backup ---------- */
+// Before the first change of each day, the board as it stands is copied into this Drive folder. The newest 30 are kept.
+// To go back: set Script property RESTORE_DAY to a date (2026-12-24), or leave it out for the newest, then run restoreBackup here in the editor.
+const BACKUP_FOLDER_NAME = 'Crew Job Board - backups', BACKUP_KEEP = 30;
+const BACKUP_RE = /^Crew Job Board (\d{4}-\d\d-\d\d)\.json$/;
+function backupFolder_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('BACKUP_FOLDER_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  const f = DriveApp.createFolder(BACKUP_FOLDER_NAME);
+  props.setProperty('BACKUP_FOLDER_ID', f.getId()); return f;
+}
+function backupList_() {   // newest first
+  const it = backupFolder_().getFiles(), out = [];
+  while (it.hasNext()) { const f = it.next(), m = BACKUP_RE.exec(f.getName()); if (m) out.push({ day: m[1], f: f }); }
+  return out.sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : 0);
+}
+function boardText_() {   // the saved board, only if it really is one
+  const text = dataFile_().getBlob().getDataAsString(), st = JSON.parse(text);
+  if (!(st.jobs || []).length && !(st.crew || []).length) throw new Error('the board is empty, not backed up');
+  return text;
+}
+function backupDaily_() {
+  const props = PropertiesService.getScriptProperties(), day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  if (props.getProperty('BACKUP_DAY') === day) return;
+  backupFolder_().createFile('Crew Job Board ' + day + '.json', boardText_(), 'application/json');
+  props.setProperty('BACKUP_DAY', day);
+  backupList_().slice(BACKUP_KEEP).forEach(b => b.f.setTrashed(true));
+}
+// Run from the editor. The board as it is now is kept first, as "Before restore …", so this can be undone too.
+function restoreBackup() {
+  return withLock_(() => {
+    const want = PropertiesService.getScriptProperties().getProperty('RESTORE_DAY') || '', all = backupList_();
+    const b = want ? all.find(x => x.day === want.trim()) : all[0];
+    if (!b) throw new Error('No backup for ' + (want || 'any day') + '. There are: ' + (all.map(x => x.day).join(', ') || 'none'));
+    const st = JSON.parse(b.f.getBlob().getDataAsString());
+    if (!(st.jobs || []).length && !(st.crew || []).length) throw new Error('That backup is empty');
+    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH.mm');
+    backupFolder_().createFile('Before restore ' + stamp + '.json', dataFile_().getBlob().getDataAsString(), 'application/json');
+    st.updatedAt = Date.now();
+    dataFile_().setContent(JSON.stringify(st));
+    Logger.log('Board put back to ' + b.day + ': ' + (st.jobs || []).length + ' jobsites, ' + (st.crew || []).length + ' crew');
+    return b.day;
+  });
+}
 
 /* ---------- calendar ---------- */
 function calendar_() {
